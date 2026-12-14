@@ -5,7 +5,7 @@ swaps in this folder and `progress.tsv`. Status: **todo** (still generated code)
 the original), **verified** (checked: replays with the swap on and off match, and/or `TF_DECOMP_VERIFY` found no difference),
 **skipped** (left generated, with the reason). Batch = the pull request that brought it.
 
-Totals: done 34, todo 1038, verified 1036 (of 2108).
+Totals: done 41, todo 1031, verified 1036 (of 2108).
 
 | Address | Swap | File | Status | Batch | Note |
 |---|---|---|---|---|---|
@@ -1224,7 +1224,7 @@ Totals: done 34, todo 1038, verified 1036 (of 2108).
 | `0883F2A0` |  |  | verified | 26 chains9 | 20000 direct calls: same results with swaps on and skipped; verify clean |
 | `0883F300` |  |  | verified | 18 chains | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `0883F330` |  |  | todo |  |  |
-| `0883F400` |  |  | todo |  |  |
+| `0883F400` |  |  | done | 70 chains53 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `0883F480` |  |  | verified | 21 chains4 | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `0883F4C4` |  |  | verified | 16 fields2 | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `0883F4EC` |  |  | verified | 10 settings | 20000 direct calls (settings filled with random values, destinations caught): same results with swaps on and skipped, verify clean |
@@ -1469,15 +1469,15 @@ Totals: done 34, todo 1038, verified 1036 (of 2108).
 | `0884C228` |  |  | verified | 15 lookups | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `0884C24C` |  |  | todo |  |  |
 | `0884C2FC` |  |  | todo |  |  |
-| `0884C430` |  |  | todo |  |  |
+| `0884C430` |  |  | done | 70 chains53 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `0884C4BC` |  |  | todo |  |  |
 | `0884C584` |  |  | done | 57 chains40 | 20000 direct calls: same results with swaps on and skipped; not reached in the replay |
-| `0884C604` |  |  | todo |  |  |
+| `0884C604` |  |  | done | 71 chains54 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `0884C690` |  |  | verified | 36 chains19 | 20000 direct calls: same results with swaps on, skipped and under verify |
 | `0884C6EC` |  |  | todo |  |  |
 | `0884C808` |  |  | todo |  |  |
 | `0884C960` |  |  | verified | 25 chains8 | 20000 direct calls: same results with swaps on, skipped and under verify |
-| `0884C9A4` |  |  | todo |  |  |
+| `0884C9A4` |  |  | done | 71 chains54 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `0884CA30` |  |  | todo |  |  |
 | `0884CAC8` |  |  | verified | 23 chains6 | 20000 direct calls: same results with swaps on, skipped and under verify |
 | `0884CB00` |  |  | done | 58 chains41 | 20000 direct calls: same results with swaps on and skipped; not reached in the replay |
@@ -1485,7 +1485,7 @@ Totals: done 34, todo 1038, verified 1036 (of 2108).
 | `0884CBC4` |  |  | verified | 46 chains29 | 20000 direct calls: same results with swaps on and skipped |
 | `0884CC38` |  |  | verified | 36 chains19 | 20000 direct calls: same results with swaps on, skipped and under verify |
 | `0884CC94` |  |  | verified | 25 chains8 | 20000 direct calls: same results with swaps on, skipped and under verify |
-| `0884CCD8` |  |  | todo |  |  |
+| `0884CCD8` |  |  | done | 72 chains55 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `0884CD64` |  |  | todo |  |  |
 | `0884CE50` |  |  | verified | 21 chains4 | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `0884CE7C` |  |  | verified | 15 lookups | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
@@ -1717,7 +1717,7 @@ Totals: done 34, todo 1038, verified 1036 (of 2108).
 | `088576F4` |  |  | verified | 24 chains7 | 20000 direct calls: same results with swaps on and skipped; verify clean |
 | `08857760` |  |  | verified | 18 chains | 20000 direct calls (settings randomised, destinations caught): same results with swaps on, skipped and under verify |
 | `08857798` |  |  | verified | 31 chains14 | 20000 direct calls: same results with swaps on, skipped and under verify |
-| `08857808` |  |  | todo |  |  |
+| `08857808` |  |  | done | 72 chains55 | 20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay |
 | `088578AC` |  |  | verified | 44 chains27 | 20000 direct calls: same results with swaps on and skipped |
 | `08857954` |  |  | todo |  |  |
 | `08857CD4` |  |  | todo |  |  |
@@ -2005,7 +2005,7 @@ Totals: done 34, todo 1038, verified 1036 (of 2108).
 | `088674B0` |  |  | todo |  |  |
 | `088675AC` |  |  | todo |  |  |
 | `0886766C` |  |  | done | 62 chains45 | 20000 direct calls: same results with swaps on and skipped; not reached in the replay |
-| `0886771C` |  |  | todo |  |  |
+| `0886771C` |  |  | done | 73 chains56 | 20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay |
 | `088677D8` |  |  | done | 57 chains40 | 20000 direct calls: same results with swaps on and skipped; not reached in the replay |
 | `0886788C` |  |  | todo |  |  |
 | `08867960` |  |  | verified | 42 chains25 | 20000 direct calls: same results with swaps on and skipped |

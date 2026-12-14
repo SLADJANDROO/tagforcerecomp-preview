@@ -61,6 +61,15 @@ constexpr uint32_t GetPlayerWord14 = 0x5150628D;       /* word at +0x14 of the p
 constexpr uint32_t GetPlayerWord1C = 0xC16BC388;       /* word at +0x1C of the player's duel record */
 constexpr uint32_t IsPlayerActing = 0xDD6E593F;        /* true while the player can act in the current phase (guess) */
 constexpr uint32_t GetTurnPlayer = 0x488D2E16;
+constexpr uint32_t IsViewPlayer = 0xA2E0910B;
+constexpr uint32_t IsPlayerType0 = 0x46FF14F7;
+constexpr uint32_t FindHandUid = 0xABC739C2;
+constexpr uint32_t CanAttackAny = 0x43595669;
+constexpr uint32_t GetSlotCounter1A90 = 0xB401022D;
+constexpr uint32_t GetSlotCounter1513 = 0xE54F14CE;
+constexpr uint32_t GetSlotCounter1439 = 0x52550FBD;
+constexpr uint32_t GetZoneCount = 0xB4829A57;
+constexpr uint32_t GetListCardLevel = 0xC5CE7413;
 }
 
 namespace fn {
@@ -81,6 +90,16 @@ constexpr uint32_t GetSeriesResultForPlayer = offsetOf(0x09A17D3C);
 constexpr uint32_t GetDuelistSlotAddress = offsetOf(0x09A17EB0);
 constexpr uint32_t IsTagDuel = offsetOf(0x09A18050);
 constexpr uint32_t GetDuelAnimationSpeed = offsetOf(0x09A18380);
+constexpr uint32_t IsViewSide = offsetOf(0x09A765D0);
+constexpr uint32_t IsSideType0 = offsetOf(0x09A765E8);
+constexpr uint32_t FindHandUid = offsetOf(0x09A76718);
+constexpr uint32_t CanAttackAny = offsetOf(0x09A76730);
+constexpr uint32_t GetSlotCounter1A90 = offsetOf(0x09A767A8);
+constexpr uint32_t GetSlotCounter1513 = offsetOf(0x09A767C0);
+constexpr uint32_t GetSlotCounter1439 = offsetOf(0x09A767D8);
+constexpr uint32_t GetZoneCount = offsetOf(0x09A76868);
+constexpr uint32_t GetListCardLevel = offsetOf(0x09A76898);
+
 }
 
 }  // namespace duel_draw

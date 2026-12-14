@@ -11,6 +11,10 @@
 | `GetSceneRecord` | `FUN_09a21638` | Address of one slot's scene record (0xB0 bytes) of one player; slots 0xB..0xD live in the player block named by a lookup table. |
 | `GetSideWord14`, `GetSideWord1C` | `FUN_09a76514`, `FUN_09a7652c` | The engine's words at +0x14 / +0x1C of the player record behind a screen side (meaning not mapped yet). |
 | `IsSideTargetAllowed`, `IsSideActing` | `FUN_09a76808`, `FUN_09a76644` | The engine's target-allowed / can-act answers for the player behind a screen side. |
+| `IsViewSide`, `IsSideType0` | `FUN_09a765d0`, `FUN_09a765e8` | View-player and type-0 checks for the player behind a screen side. |
+| `FindHandUid`, `CanAttackAny` | `FUN_09a76718`, `FUN_09a76730` | Find a card UID in a hand, and query whether a slot can attack any target. |
+| `GetSlotCounter1A90`, `GetSlotCounter1513`, `GetSlotCounter1439` | `FUN_09a767a8`, `FUN_09a767c0`, `FUN_09a767d8` | Forward slot-counter lookups to the rules engine after translating screen side to engine player. |
+| `GetZoneCount`, `GetListCardLevel` | `FUN_09a76868`, `FUN_09a76898` | Query a player's zone count and a card level in the current list. |
 | `IsDrawStateWordSet` | `FUN_09a7ab70` | Tests a state word for "not zero" (meaning not mapped yet). |
 | `GetNeutralTurnCode` | `FUN_09a765a4` | 2 when the engine reports the neutral turn player, else 0. |
 | `GetDuelDrawHeapHandle` | `FUN_09a2d8dc` | Reads the shared heap handle from the module's draw-heap global. |
@@ -27,3 +31,4 @@ Chosen from `tools/decomp/decomp_cobertura.sh` on the Free Duel session `sessao_
 `GetDuelDrawHeapHandle` (`FUN_09a2d8dc`) was verified on `sessao_20261213_172841` through frame 18,000. The replay called it and reported no mismatch with `TF_DECOMP_VERIFY=1 TF_DECOMP_VERIFY_ONLY=libduel_draw.GetDuelDrawHeapHandle`.
 
 The seven scene-state helpers above are awaiting a replay that reaches the duel scene; they have not been runtime-verified yet.
+The nine side-to-player wrappers above were included in a focused verify replay of `sessao_20261213_172841` through frame 18,000. The replay finished without mismatch or crash, but it did not call any of these nine functions, so they remain unverified at runtime.\n

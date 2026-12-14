@@ -1071,3 +1071,10 @@
 0883794c	verified	68 chains51	reached in the replay; verify clean; 20000 direct calls on random tables: same results; mutation flagged 461 times
 08855470	done	69 chains52	20000 direct calls with every callee caught: same results with swaps on and skipped; not reached in the replay
 0883bc14	verified	69 chains52	reached in the replay; verify (92-byte block) clean; mutation flagged 9912 times
+0883f400	done	70 chains53	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c430	done	70 chains53	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c604	done	71 chains54	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c9a4	done	71 chains54	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884ccd8	done	72 chains55	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+08857808	done	72 chains55	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0886771c	done	73 chains56	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay

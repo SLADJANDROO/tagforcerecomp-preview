@@ -906,6 +906,17 @@ constexpr uint32_t SortedIdTableFind = off(0x0883794C);
 /* batch 69 (chains52.cpp) */
 constexpr uint32_t CountBadgeDraw = off(0x08855470);
 constexpr uint32_t ScreenStateReset = off(0x0883BC14);
+/* batch 70 (chains53.cpp) */
+constexpr uint32_t RecordFlagGet = off(0x0883F400);
+constexpr uint32_t IsSpecialCardId = off(0x0884C430);
+/* batch 71 (chains54.cpp) */
+constexpr uint32_t IsCardInListB = off(0x0884C604);
+constexpr uint32_t IsCardInListC = off(0x0884C9A4);
+/* batch 72 (chains55.cpp) */
+constexpr uint32_t IsCardInListD = off(0x0884CCD8);
+constexpr uint32_t RowSpanSet = off(0x08857808);
+/* batch 73 (chains56.cpp) */
+constexpr uint32_t NetEntrySend = off(0x0886771C);
 }  // namespace fn
 
 constexpr uint32_t kLocaleInfo = 0x0887179C;   /* the C library's number format details */
