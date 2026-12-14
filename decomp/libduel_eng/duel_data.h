@@ -31,6 +31,28 @@ constexpr uint32_t kMonsterZoneLimitCardId = 0x16DF;
 constexpr uint32_t kCostIncreasingCardId = 0x132C;
 constexpr uint32_t kCostPerCopy = 124;
 constexpr uint32_t kNoRestrictionTarget = 0xFFFFFFFFu;
+constexpr uint32_t kPlayerCannotSpecialSummonFlag = 21;
+constexpr uint32_t kPlayerCannotSetFlag = 22;
+constexpr uint32_t kFieldEffectZone = 11;
+constexpr uint32_t kEffectCodeActionRestriction = 0x1679;
+constexpr uint32_t kEffectCodeActionBlocker = 0x1A1B;
+constexpr uint32_t kEffectCodeSummonLock = 0x15AD;
+constexpr uint32_t kEffectCodeActivationBlocker = 0x1578;
+constexpr uint32_t kEffectCodeActionLockA = 0x1A92;
+constexpr uint32_t kEffectCodeActionLockB = 0x1436;
+constexpr uint32_t kEffectCodeSetBlocker = 0x1A29;
+constexpr uint32_t kCardIdSpecialSummonRestriction = 0x13FF;
+constexpr uint32_t kCardIdSummonBan = 0x12B1;
+constexpr uint32_t kCardIdSetBan = 0x147F;
+constexpr uint32_t kCardIdGlobalActionLockA = 0x1332;
+constexpr uint32_t kCardIdGlobalActionLockB = 0x1A27;
+constexpr uint32_t kCardIdGlobalActionLockC = 0x1A1A;
+constexpr uint32_t kCardIdMonsterActionLock = 0x1A33;
+constexpr uint32_t kCardIdPlayerActionLockA = 0x1444;
+constexpr uint32_t kCardIdOpponentRestriction = 0x1480;
+constexpr uint32_t kCardIdConditionalRestriction = 0x159D;
+constexpr uint32_t kCardIdRestrictionBypass = 0x158B;
+constexpr uint32_t kCardIdFinalSummonRestriction = 0x1972;
 
 struct FieldCardSlot {
     uint16_t cardIdAndFlags; /* +0x00; low 13 bits are the card id */
@@ -43,6 +65,9 @@ struct FieldCardSlot {
     uint32_t stateFlags;     /* +0x10; bit 7 = face up, bit 3 = defense; other bits still being mapped */
 };
 static_assert(sizeof(FieldCardSlot) == kFieldCardSlotStride, "duel field-card slot layout");
+
+struct DuelPlayerStateFlags { uint8_t unknown00[0x11C]; uint32_t flags; };
+static_assert(offsetof(DuelPlayerStateFlags, flags) == 0x11C, "duel player state-flags offset");
 
 struct DuelUnknown3830Entry {
     uint16_t value; /* meaning not mapped */

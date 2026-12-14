@@ -36,6 +36,7 @@
 | `IsFieldCardCategoryInEffectSet` | `FUN_09f49cd8` | Uses flag 9 for three special card ids; otherwise asks the engine whether the card category belongs to its effect-capable set. |
 | `CountActiveFieldCardsWithId` | `FUN_09f4c704` | Counts active matching card ids in the appropriate monster, spell/trap, or field-spell zones. |
 | `CountOtherActiveFieldCardsWithId` | `FUN_09f4c490` | Counts active matches for one player while excluding one zone; field spells retain the original special case. |
+| `IsPlayerActionAllowedUnderLocks`, `CanAdvanceDuelPhase`, `CanSpecialSummon`, `CanSetCard`, `GetDuelActionLockMask`, `CanUseCardUnderOpponentRestriction` | `FUN_09f43954`, `FUN_09f43c04`, `FUN_09f43adc`, `FUN_09f43ca0`, `FUN_09f43f00`, `FUN_09f44114` | Check player action locks, phase progression, special summons and setting cards; expose duel-wide lock bits and the opponent-card restriction. |
 | `CountActiveCardIdOnAllowedSides` | `FUN_09f4c984` | Counts across both sides or applies the two exclusion bits to count only allowed sides. |
 | `IsDuelTargetAllowed` | `libduel_eng_331C6B94` | Checks continuous-effect and target-restriction records before allowing a monster or spell/trap zone as a target. |
 | `CanSelectFieldZone` | `FUN_09f4e2c4` | Requires an empty zone, no occupied target override there, and approval from `IsDuelTargetAllowed`. |
@@ -159,7 +160,9 @@ Packed card UIDs occupy four-byte entries. The low UID bit is stored in bit 5 of
 
 The full recorded Free Duel against Jaden is `sessao_20261012_213918` (50,807 frames; the duel ends at frame 49,909). It exercises the manager, drawing and engine modules together. Function tracing of `libduel_eng` was split to fit the Windows environment-variable limit; the first half completed, while tracing the hottest second-half addresses timed out at frame 19,445. Use the recorded input session as the Oracle, and avoid assuming that partial traces cover the whole duel.
 
-All 25 registered swaps were exercised by this duel. The field/effect queries and restriction check passed `TF_DECOMP_VERIFY=1` through frame 12,000; `GetEffectiveFieldCardId` through frame 5,000; `CardHasAttribute` through frame 12,000; and field-card eligibility/category/count, target, zone and monster-availability queries through frames 6,000 or 12,000. No verify run reported a mismatch. Incremental full-session comparisons kept all 13 captures identical: first with the then-current `libduel_eng` batch skipped, then with each later swap isolated against its generated body. `CountCardEffectEntriesOfKind` exists in the effect-list format but was not called by this session and has not been swapped.
+At the time these results were recorded, all 25 registered swaps were exercised by this duel. The field/effect queries and restriction check passed `TF_DECOMP_VERIFY=1` through frame 12,000; `GetEffectiveFieldCardId` through frame 5,000; `CardHasAttribute` through frame 12,000; and field-card eligibility/category/count, target, zone and monster-availability queries through frames 6,000 or 12,000. No verify run reported a mismatch. Incremental full-session comparisons kept all 13 captures identical: first with the then-current `libduel_eng` batch skipped, then with each later swap isolated against its generated body. `CountCardEffectEntriesOfKind` exists in the effect-list format but was not called by this session and has not been swapped.
+
+The six action-rule functions above are a grouped batch. They only read duel state and are marked result-comparable. Static registration and the isolated MSYS2 build passed. The available recorded duel did not reach any of these six functions, so runtime comparison remains unverified.
 
 ## Builds
 
