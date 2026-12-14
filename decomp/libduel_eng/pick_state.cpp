@@ -1,4 +1,4 @@
-/* Store the selected index in the active duel pick list. */
+/* Return the zone code stored for the currently selected pick-list entry. */
 #include "duel_data.h"
 
 #define MODULE "libduel_eng"
@@ -6,9 +6,10 @@
 namespace {
 using namespace duel_eng;
 
-void swap_SetDuelPickIndex(SwapCtx &x) {
-    x.at<uint32_t>(kDuelPickCurrentIndex) = x.arg(0);
+void swap_GetCurrentDuelPickZone(SwapCtx &x) {
+    const DuelPickStateHeader &pick = x.at<DuelPickStateHeader>(kDuelPickStateHeader);
+    const uint32_t address = kDuelPickLocations + pick.currentIndex * (uint32_t)sizeof(DuelPickLocation);
+    x.ret(x.at<DuelPickLocation>(address).zone);
 }
-void pickIndexRegions(SwapCtx &, Regions &out) { out.push_back({kDuelPickCurrentIndex, 4}); }
-SwapReg reg_SetDuelPickIndex({"libduel_eng.SetDuelPickIndex", MODULE, fn::SetDuelPickIndex, swap_SetDuelPickIndex, false, pickIndexRegions});
+SwapReg reg_GetCurrentDuelPickZone({"libduel_eng.GetCurrentDuelPickZone", MODULE, fn::GetCurrentDuelPickZone, swap_GetCurrentDuelPickZone, true});
 }

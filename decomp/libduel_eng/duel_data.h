@@ -57,6 +57,11 @@ struct DuelPickStateHeader {
     uint32_t count;
 };
 static_assert(sizeof(DuelPickStateHeader) == 0x10, "duel pick-state header layout");
+struct DuelPickLocation {
+    uint8_t zone;
+    uint8_t ordinal;
+};
+static_assert(sizeof(DuelPickLocation) == 2, "duel pick location layout");
 
 /* Entries are linked by 16-bit indices; 0 is the end of the list. Only kinds 0..5 are considered by FindCardEffectEntry. */
 struct CardEffectEntry {
@@ -104,6 +109,7 @@ constexpr uint32_t kDuelUnknown3830 = 0x09F7D51C;          /* halfword array; me
 constexpr uint32_t kDuelList2Global = 0x09F790DC;         /* list2 state; contents not mapped */
 constexpr uint32_t kDuelPickStateHeader = 0x09F7906C;     /* kind at +4, current index at +8, count at +0x0C */
 constexpr uint32_t kDuelPickCurrentIndex = kDuelPickStateHeader + 0x08;
+constexpr uint32_t kDuelPickLocations = kDuelPickStateHeader + 0x810;
 constexpr uint32_t kChainRecords = 0x09F781E0;            /* start of the chain data, returned as an address */
 constexpr uint32_t kCardIdList = 0x09F7BC58;              /* 4-byte entries; low 13 bits of the first halfword are a card id */
 constexpr uint32_t kDuelRequestBuffer = 0x09F7E000;       /* command/request data shared with the duel networking path */
@@ -180,6 +186,7 @@ constexpr uint32_t CanPayCardCost = offsetOf(0x09F438D8);
 constexpr uint32_t IsDuelRequestFlagSet = offsetOf(0x09F62DD0);
 constexpr uint32_t GetDuelZoneCount = offsetOf(0x09F43664);
 constexpr uint32_t GetDuelPickLimit = offsetOf(0x09EB2A80);
+constexpr uint32_t GetCurrentDuelPickZone = offsetOf(0x09EB2B6C);
 constexpr uint32_t SetDuelPickIndex = offsetOf(0x09EB2B28);
 }
 

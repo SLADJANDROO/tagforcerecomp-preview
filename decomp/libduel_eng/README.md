@@ -82,6 +82,7 @@ The engine's export table hands these small accessors to the manager, drawing an
 | `GetDuelSpecialState` | `FUN_09f62c10` | Returns the base address `0x09F77DA0` of the partially mapped `DuelSpecial` state block. |
 | `GetDuelZoneCount` | `FUN_09f43664` | Returns the selected pile's count for zone codes `0xB`–`0xF`; other values return whether the corresponding field slot has a nonzero card id. |
 | `GetDuelPickLimit` | `FUN_09eb2a80` | Uses the pick-list kind to choose a limit capped by the entry count; kinds below 6 return 0, while kinds `0x26`, `0x47` and `0x48` allow the full list. |
+| `GetCurrentDuelPickZone` | `FUN_09eb2b6c` | Returns the zone byte stored alongside the current pick-list entry. |
 | `SetDuelPickIndex` | `FUN_09eb2b28` | Stores the current selected index at offset +8 in the duel pick-state header. |
 | `IsDuelRequestFlagSet` | `FUN_09f62dd0` | Returns 0 for negative indices or indices at least 96; otherwise delegates to the module's request-flag reader. |
 
@@ -98,6 +99,8 @@ Verified 2026-12-13 on the recorded duel `sessao_20261212_204023` (frames 0-7,80
 `GetDuelGlobal7D4B4` (`FUN_09f62b8c`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this getter remains unverified.
 
 `GetDuelPickLimit` (`FUN_09eb2a80`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this limit remains unverified.
+
+`GetCurrentDuelPickZone` (`FUN_09eb2b6c`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this getter remains unverified.
 
 `SetDuelPickIndex` (`FUN_09eb2b28`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this write remains unverified.
 
