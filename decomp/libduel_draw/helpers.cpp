@@ -1,6 +1,7 @@
 /* libduel_draw: small helpers the drawing code calls all the time (flag word, sorted-table lookup, scene-record addresses, thin wrappers over
  * libduel_eng getters). */
 #include "../common/swap.h"
+#include "../common/ehsys.h"
 #include "draw_data.h"
 
 #define MODULE "libduel_draw"
@@ -48,6 +49,7 @@ uint32_t sceneRecordAddress(SwapCtx &x, int32_t player, int32_t slot) {
 }
 
 void drawFlagsRegions(SwapCtx &, Regions &out) { out.push_back({kDrawFlagsWord, 4}); }
+void clearViewStateRegions(SwapCtx &, Regions &out) { out.push_back({kViewStateToClear, 32}); }
 
 /* FUN_09a2d8dc(): shared heap handle used by duel drawing. */
 void swap_GetDuelDrawHeapHandle(SwapCtx &x) { x.ret(x.at<uint32_t>(kDuelDrawHeapHandle)); }
@@ -90,5 +92,62 @@ SwapReg reg_IsDrawStateWordSet({"libduel_draw.IsDrawStateWordSet", MODULE, fn::I
 /* FUN_09a765a4(): 2 when the engine reports the neutral turn player, else 0. */
 void swap_GetNeutralTurnCode(SwapCtx &x) { x.ret(x.callNid(eng_export::GetTurnPlayer) == kNeutralTurnPlayer ? 2u : 0u); }
 SwapReg reg_GetNeutralTurnCode({"libduel_draw.GetNeutralTurnCode", MODULE, fn::GetNeutralTurnCode, swap_GetNeutralTurnCode, true});
+
+/* FUN_09a17cd8(): current pad state used by the duel scene. */
+void swap_GetDuelPadState(SwapCtx &x) { x.ret(x.callNidKeepRegs(ehsys::nid::GetInput)); }
+SwapReg reg_GetDuelPadState({"libduel_draw.GetDuelPadState", MODULE, fn::GetDuelPadState, swap_GetDuelPadState, true});
+
+/* FUN_09a17ce0(): zero the scene's 32-byte view state. */
+void swap_ClearViewState(SwapCtx &x) { x.ret(x.callNid(ehsys::nid::MemSet, kViewStateToClear, 0, 32)); }
+SwapReg reg_ClearViewState({"libduel_draw.ClearViewState", MODULE, fn::ClearViewState, swap_ClearViewState, false, clearViewStateRegions});
+
+/* FUN_09a17d14(): true unless the settings block's result mode is 2. */
+void swap_IsResultBannerNotMode2(SwapCtx &x) {
+    const uint32_t settings = x.callNidKeepRegs(ehsys::nid::GetSettingsBlock);
+    x.ret(x.at<DuelSceneSettings>(settings).resultMode != 2 ? 1u : 0u);
+}
+SwapReg reg_IsResultBannerNotMode2({"libduel_draw.IsResultBannerNotMode2", MODULE, fn::IsResultBannerNotMode2, swap_IsResultBannerNotMode2, true});
+
+/* FUN_09a17d3c(player, duelIndex): that player's result in a duel series, -1 if absent or unknown. */
+void swap_GetSeriesResultForPlayer(SwapCtx &x) {
+    const uint32_t player = x.arg(0);
+    const int32_t duelIndex = (int32_t)x.arg(1);
+    const uint32_t firstResults = x.callNidKeepRegs(ehsys::nid::GetStartRequest);
+    if (duelIndex >= (int32_t)x.at<DuelSeriesResults>(firstResults).duelCount) {
+        x.ret(0xFFFFFFFFu);
+        return;
+    }
+
+    const uint32_t currentResults = x.callNidKeepRegs(ehsys::nid::GetStartRequest);
+    const uint32_t outcomeAddress = currentResults + (uint32_t)offsetof(DuelSeriesResults, outcomes) + (uint32_t)duelIndex * sizeof(int16_t);
+    const int32_t outcome = x.at<int16_t>(outcomeAddress);
+    if (outcome == 3) x.ret(2);
+    else if (outcome == 2) x.ret(player == 0 ? 1u : 0u);
+    else if (outcome == 1) x.ret(player != 0 ? 1u : 0u);
+    else x.ret(0xFFFFFFFFu);
+}
+SwapReg reg_GetSeriesResultForPlayer({"libduel_draw.GetSeriesResultForPlayer", MODULE, fn::GetSeriesResultForPlayer, swap_GetSeriesResultForPlayer, true});
+
+/* FUN_09a17eb0(index): address of one duelist's 0x18C-byte record in the settings block. */
+void swap_GetDuelistSlotAddress(SwapCtx &x) {
+    const uint32_t slot = x.arg(0);
+    const uint32_t settings = x.callNidKeepRegs(ehsys::nid::GetSettingsBlock);
+    x.ret(settings + kDuelistRecordBaseOffset + slot * kDuelistRecordStride);
+}
+SwapReg reg_GetDuelistSlotAddress({"libduel_draw.GetDuelistSlotAddress", MODULE, fn::GetDuelistSlotAddress, swap_GetDuelistSlotAddress, true});
+
+/* FUN_09a18050(): true when duel kind is 2 (a tag duel). */
+void swap_IsTagDuel(SwapCtx &x) {
+    const uint32_t settings = x.callNidKeepRegs(ehsys::nid::GetSettingsBlock);
+    x.ret(x.at<DuelSceneSettings>(settings).duelKind == 2 ? 1u : 0u);
+}
+SwapReg reg_IsTagDuel({"libduel_draw.IsTagDuel", MODULE, fn::IsTagDuel, swap_IsTagDuel, true});
+
+/* FUN_09a18380(): animation speed selected by the ehsys duel-speed option. */
+void swap_GetDuelAnimationSpeed(SwapCtx &x) {
+    const uint32_t speedIndex = x.callNidKeepRegs(ehsys::nid::GetCardAnimation);
+    x.c->f[0].u = x.at<uint32_t>(kDuelAnimationSpeeds + speedIndex * sizeof(float));
+}
+SwapReg reg_GetDuelAnimationSpeed({"libduel_draw.GetDuelAnimationSpeed", MODULE, fn::GetDuelAnimationSpeed, swap_GetDuelAnimationSpeed, true, nullptr, Swap::InF0});
 
 }  // namespace

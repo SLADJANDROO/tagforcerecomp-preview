@@ -2,6 +2,7 @@
  * duel's scene data; it owns almost no rules. Typed names for what the swaps in this directory touch. */
 #pragma once
 #include "../common/swap.h"
+#include <stddef.h>
 #include <stdint.h>
 
 namespace duel_draw {
@@ -17,6 +18,29 @@ constexpr uint32_t kSideToDuelPlayer = 0x09E6B6A8;
 /* A word the drawing code tests for "not zero"; its meaning is not mapped yet. */
 constexpr uint32_t kDrawStateWord09E6B6F4 = 0x09E6B6F4;
 constexpr uint32_t kDuelDrawHeapHandle = 0x09E67180;
+constexpr uint32_t kViewStateToClear = 0x09E4CF58;
+constexpr uint32_t kDuelAnimationSpeeds = 0x09A847A8;
+constexpr uint32_t kDuelistRecordBaseOffset = 0x130;
+constexpr uint32_t kDuelistRecordStride = 0x18C;
+
+/* Fields in ehsys::GetSettingsBlock used by these scene helpers. */
+struct DuelSceneSettings {
+    uint8_t unknown000[0x118];
+    uint8_t duelKind;    /* +0x118: 2 = tag duel */
+    uint8_t resultMode;  /* +0x119: 2 = show the duel outcome banner */
+};
+static_assert(offsetof(DuelSceneSettings, duelKind) == 0x118, "Duel scene settings layout");
+static_assert(offsetof(DuelSceneSettings, resultMode) == 0x119, "Duel scene settings layout");
+
+/* Result bytes in the record returned by ehsys::GetStartRequest. */
+struct DuelSeriesResults {
+    uint8_t unknown000[0x34];
+    uint16_t duelCount;  /* +0x34 */
+    int16_t outcomes[3]; /* +0x36: 1 = won, 2 = lost, 3 = draw */
+};
+static_assert(offsetof(DuelSeriesResults, duelCount) == 0x34, "Duel series results layout");
+static_assert(offsetof(DuelSeriesResults, outcomes) == 0x36, "Duel series results layout");
+static_assert(sizeof(DuelSeriesResults) == 0x3C, "Duel series results layout");
 
 /* Per-slot scene records: 0xB00 bytes per player, 0xB0 bytes per slot, starting at kSceneRecords + kSceneRecordsFieldOffset. Slots 0xB..0xD
  * are shared "special" records, found through the player's entry in kSpecialSlotPlayerIndex. */
@@ -50,6 +74,13 @@ constexpr uint32_t IsSideTargetAllowed = offsetOf(0x09A76808);
 constexpr uint32_t IsSideActing = offsetOf(0x09A76644);
 constexpr uint32_t IsDrawStateWordSet = offsetOf(0x09A7AB70);
 constexpr uint32_t GetNeutralTurnCode = offsetOf(0x09A765A4);
+constexpr uint32_t GetDuelPadState = offsetOf(0x09A17CD8);
+constexpr uint32_t ClearViewState = offsetOf(0x09A17CE0);
+constexpr uint32_t IsResultBannerNotMode2 = offsetOf(0x09A17D14);
+constexpr uint32_t GetSeriesResultForPlayer = offsetOf(0x09A17D3C);
+constexpr uint32_t GetDuelistSlotAddress = offsetOf(0x09A17EB0);
+constexpr uint32_t IsTagDuel = offsetOf(0x09A18050);
+constexpr uint32_t GetDuelAnimationSpeed = offsetOf(0x09A18380);
 }
 
 }  // namespace duel_draw

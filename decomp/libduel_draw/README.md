@@ -14,9 +14,16 @@
 | `IsDrawStateWordSet` | `FUN_09a7ab70` | Tests a state word for "not zero" (meaning not mapped yet). |
 | `GetNeutralTurnCode` | `FUN_09a765a4` | 2 when the engine reports the neutral turn player, else 0. |
 | `GetDuelDrawHeapHandle` | `FUN_09a2d8dc` | Reads the shared heap handle from the module's draw-heap global. |
+| `GetDuelPadState`, `ClearViewState` | `FUN_09a17cd8`, `FUN_09a17ce0` | Return the scene's pad state and clear its 32-byte view state. |
+| `IsResultBannerNotMode2`, `IsTagDuel` | `FUN_09a17d14`, `FUN_09a18050` | Read the result-mode and duel-kind bytes from the engine settings block. |
+| `GetSeriesResultForPlayer` | `FUN_09a17d3c` | Maps a duel outcome to the requested player's win/loss result; returns -1 when unavailable. |
+| `GetDuelistSlotAddress` | `FUN_09a17eb0` | Returns a duelist record address in the settings block using the EU record stride. |
+| `GetDuelAnimationSpeed` | `FUN_09a18380` | Returns the selected duel animation speed as a float. |
 
 ## Verification
 
 Chosen from `tools/decomp/decomp_cobertura.sh` on the Free Duel session `sessao_20261014_205658` (frames 0..6000): 426 of the module's functions run there; these are the hottest tiny ones. A complete Free Duel played by the CPU on both sides (`python tools/test/tf.py duelo --auto --fim --lento`) ends identically with and without the swaps (frame 28926, J0 = 0 LP, J1 = 800 LP, turn 24). `TF_DECOMP_VERIFY` was not run clean on this module yet: the verify run of the recorded session diverges on a `libtitle.InitTitleList` mismatch before the duel starts, and the duel route of `tf.py` did not finish under verify.
 
 `GetDuelDrawHeapHandle` (`FUN_09a2d8dc`) was verified on `sessao_20261213_172841` through frame 18,000. The replay called it and reported no mismatch with `TF_DECOMP_VERIFY=1 TF_DECOMP_VERIFY_ONLY=libduel_draw.GetDuelDrawHeapHandle`.
+
+The seven scene-state helpers above are awaiting a replay that reaches the duel scene; they have not been runtime-verified yet.
