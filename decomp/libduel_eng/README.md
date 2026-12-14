@@ -26,6 +26,9 @@
 | `FindGraveyardIndexByUid` | `FUN_09f4a7a0` | Scans the player's Graveyard UID entries and returns the matching index, or `-1`. |
 | `FindZoneFIndexByUid` | `FUN_09f4a814` | Scans the player's Zone F UID entries and returns the matching index, or `-1`; the pile's gameplay meaning is not mapped. |
 | `FindHandIndexByUid` | `FUN_09f4a888` | Scans the player's hand UID entries and returns the matching index, or `-1`. |
+| `GetHandCardUid` / `GetDeckCardUid` | `FUN_09f62814` / `FUN_09f6285c` | Reads the packed UID for a player's hand or deck entry. |
+| `GetExtraDeckCardUid` / `GetGraveyardCardUid` | `FUN_09f628a4` / `FUN_09f628ec` | Reads the packed UID for a player's Extra Deck or Graveyard entry. |
+| `GetZoneFCardUid` / `GetFieldSlotUid` | `FUN_09f62934` / `FUN_09f62a68` | Reads the packed UID for a Zone F entry or a field-card slot. |
 | `CanPayCardCost` | `FUN_09f438d8` | Rejects restricted card ids; otherwise compares the player's LP with 124 times the number of active `0x132C` cards, as in the EU generated body. |
 | `CardHasAttribute` | `FUN_09f49e18` | Compares a card's attribute, read through the `CardAttribute` ehsys import, with a requested code; preserves the original a1 register value across the import call. |
 | `IsActiveFieldCardWithId` | `FUN_09f4c238` | Matches an effective card id, applies the field-slot eligibility mask, then checks the per-slot suppression bit. |
@@ -56,15 +59,19 @@ The engine's export table hands these small accessors to the manager, drawing an
 |---|---:|---|
 | `GetDuelRequestBuffer` | `FUN_09f622d0` | Returns the address of the duel request buffer used by the networking path. |
 | `GetDuelHostArguments` | `FUN_09f62e10` | Copies the four saved host callback arguments to the caller's 16-byte buffer. |
+| `SetDuelHostCallback` | `FUN_09f62e04` | Saves the host callback address at `0x09F7E010`. |
 | `GetDuelPlayerRecords` | `FUN_09f622c4` | Returns the base address of the two duel player records. |
 | `GetPlayerDuelDeckBuffer` | `FUN_09f622dc` | Returns the selected player's `0x108`-byte duel deck buffer address; the original does not mask the player index. |
 | `GetDuelUnknown3830Value` | `FUN_09f623f4` | Reads a 16-bit entry from the array at `0x09F7D51C` using the argument as an index; the data's meaning is not mapped. |
 | `GetDuelSetupValue228` | `FUN_09f6240c` | Reads the 32-bit word at setup-data offset `0x228` (`0x09F77AA8`); its meaning is not mapped. |
+| `SetDuelSetupValue10` / `SetDuelSetupValue224` / `SetDuelSetupValue228` | `FUN_09f62768` / `FUN_09f62780` / `FUN_09f62798` | Store the supplied word at the corresponding setup-data offset. |
+| `GetDuelModeBit` | `FUN_09f625ec` | Returns one bit from the duel mode word, using the low five bits of the requested bit index. |
 | `GetTurnPlayer` / `GetPhase` / `GetTurnNumber` | `FUN_09f62600` / `FUN_09f6260c` / `FUN_09f62644` | Whose turn, the phase number, the turn counter (from 0). |
 | `IsMainPhase` | `FUN_09f62618` | True in phase 2 or 4 (Main 1 / Main 2). |
 | `IsGlobal7D478State3` / `GetGlobal7D47C` | `FUN_09f62650` / `FUN_09f62664` | Two duel-wide words whose meaning is not mapped yet. |
 | `GetDuel47DCValue` | `FUN_09f62c1c` | Reads a halfword through the optional pointer at `0x09F7866C`, returning 0 when the pointer is null. |
 | `GetDuelGlobal7D4B4` | `FUN_09f62b8c` | Reads the duel global at `0x09F7D4B4`; the US export calls it W624, but its meaning is not mapped. |
+| `SetDuelGlobal7D4B4` | `FUN_09f62b98` | Stores a word at the same duel global read by `GetDuelGlobal7D4B4`. |
 | `SetGlobal77880` / `GetGlobal77880` | `FUN_09f62670` / `FUN_09f6267c` | Store/read `0x09F77880` (random seed or setup mode: not settled). |
 | `SetLocalPlayer` / `GetLocalPlayer` / `GetLocalOpponent` | `FUN_09f62688` / `FUN_09f62694` / `FUN_09f626a0` | The player shown at the bottom, and the other one. |
 | `IsLocalPlayer` / `IsLocalOpponent` | `FUN_09f626b0` / `FUN_09f626c4` | Compare a player with the local player / its opponent. |
@@ -76,13 +83,23 @@ The engine's export table hands these small accessors to the manager, drawing an
 | `GetListedCardId` | `FUN_09f627f8` | Card id of an entry in the 4-byte list at `0x09F7BC58`. |
 | `GetZoneCardId` / `GetZoneFaceUp` / `GetZoneDefense` / `GetZoneStateBit5` / `GetZoneLink` | `FUN_09f62a30` / `FUN_09f62ab8` / `FUN_09f62aec` / `FUN_09f62b20` / `FUN_09f62b58` | A zone's card id, +0x08 face up, +0x06 defence, bit 5 of +0x10, word +0x0C. |
 | `GetChainRecords` | `FUN_09f62c38` | Returns the address `0x09F781E0`. |
-| `GetDuelList2` | `FUN_09f62bd0` | Returns the address of the unmapped list2 state at `0x09F790DC`. |
+| `GetDuelList2` | `FUN_09f62bd0` | Returns `0x09F790DC`, also used as the duel pick-state header. |
 
 `GetDuelHostArguments` (`FUN_09f62e10`) was verified on `sessao_20261213_172841` through frame 18,000. The replay called it, and `TF_DECOMP_VERIFY=1 TF_DECOMP_VERIFY_ONLY=libduel_eng.GetDuelHostArguments` reported no mismatch or crash while comparing its 16-byte output region.
 | `GetDuelSpecialState` | `FUN_09f62c10` | Returns the base address `0x09F77DA0` of the partially mapped `DuelSpecial` state block. |
 | `GetDuelZoneCount` | `FUN_09f43664` | Returns the selected pile's count for zone codes `0xB`–`0xF`; other values return whether the corresponding field slot has a nonzero card id. |
 | `GetDuelPickLimit` | `FUN_09eb2a80` | Uses the pick-list kind to choose a limit capped by the entry count; kinds below 6 return 0, while kinds `0x26`, `0x47` and `0x48` allow the full list. |
-| `GetCurrentDuelPickCardAddress` | `FUN_09eb2b34` | Returns the address of the four-byte pick-list entry selected by the current index. |
+| `GetDuelPickCardAddressByIndex` | `FUN_09eb2b54` | Returns the address of the four-byte pick-list entry at the requested index. |
+| `GetCurrentDuelPickCardAddress` | `FUN_09eb2b34` | Returns the card-entry address at the current pick index. |
+| `GetCurrentDuelPickZone` | `FUN_09eb2b6c` | Returns the zone byte for the current pick index. |
+| `GetDuelPickZoneByIndex` | `FUN_09eb2c34` | Returns the zone byte associated with the pick-list entry at the requested index. |
+| `GetDuelPickOrdinalByIndex` | `FUN_09eb2f2c` | Returns the ordinal byte stored alongside a pick-list zone. |
+| `SetDuelPickOrdinalByIndex` | `FUN_09eb2ef4` | For indices below 512, updates the ordinal byte of a pick-list location while preserving its zone byte. |
+| `RenumberDuelPickOrdinalsAfterRemoval` | `FUN_09eb2f48` | Clears the removed ordinal and decrements higher ordinals across the active pick list. |
+| `SelectDuelPickIndexByOrdinal` | `FUN_09eb2fc8` | Sets the current pick index to the first entry with the requested ordinal, or `0xFFFFFFFF` if absent. |
+| `GetDuelPickCardAddressByOrdinal` | `FUN_09eb3020` | Returns the card-entry address matching an ordinal, or the one-past-end address if absent. |
+| `SetDuelPickIndex` | `FUN_09eb2b28` | Stores the current selected index at offset +8 in the duel pick-state header. |
+| `GetDuelPickEntryCount` | `FUN_09eb2b8c` | Returns the number of entries in the active duel pick list. |
 | `IsDuelRequestFlagSet` | `FUN_09f62dd0` | Returns 0 for negative indices or indices at least 96; otherwise delegates to the module's request-flag reader. |
 
 Verified 2026-12-13 on the recorded duel `sessao_20261212_204023` (frames 0-7,800, with the mods it was recorded with): `TF_DECOMP_VERIFY=1 TF_DECOMP_VERIFY_ONLY=libduel_eng.` reported no mismatch, and the captures at every 1,000 frames were byte-identical with and without this file's swaps. Reached by that duel: 19 of the 32 (turn player, phase, turn number, LP get/set, the hand/deck/Graveyard/Extra Deck counts, listed card id, local player get/set/opponent, `IsLocalPlayer`, `IsHumanControlled`, `SetPlayerControlType`, `SetGlobal77880`, `GetZoneDefense`, `GetChainRecords`). Not reached yet: `IsMainPhase`, `IsGlobal7D478State3`, `GetGlobal7D47C`, `GetGlobal77880`, `IsLocalOpponent`, `IsCpuControlled`, `IsControlType2`, `IsPlayer0ControlType3`, `GetCount1C`, `GetZoneCardId`, `GetZoneFaceUp`, `GetZoneStateBit5`, `GetZoneLink`.
@@ -97,9 +114,21 @@ Verified 2026-12-13 on the recorded duel `sessao_20261212_204023` (frames 0-7,80
 
 `GetDuelGlobal7D4B4` (`FUN_09f62b8c`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this getter remains unverified.
 
+`GetDuelModeBit`, `SetDuelSetupValue10`, `SetDuelSetupValue224`, `SetDuelSetupValue228`, `SetDuelGlobal7D4B4`, and `SetDuelHostCallback` were added as one duel-configuration API batch. Replaying `sessao_20261213_172841` through frame 18,000 reached `SetDuelHostCallback` and `SetDuelSetupValue10` without a mismatch; the other four functions were not called and remain runtime-unverified.
+
 `GetDuelPickLimit` (`FUN_09eb2a80`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this limit remains unverified.
 
-`GetCurrentDuelPickCardAddress` (`FUN_09eb2b34`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this address getter remains unverified.
+`GetDuelPickZoneByIndex` (`FUN_09eb2c34`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this lookup remains unverified.
+
+`GetCurrentDuelPickCardAddress`, `GetCurrentDuelPickZone`, `GetDuelPickOrdinalByIndex`, `SetDuelPickOrdinalByIndex`, `RenumberDuelPickOrdinalsAfterRemoval`, `SelectDuelPickIndexByOrdinal`, and `GetDuelPickCardAddressByOrdinal` were added as one pick-state batch. Replaying `sessao_20261213_172841` through frame 18,000 did not reach these functions, so runtime verification remains pending.
+
+`GetDuelPickCardAddressByIndex` (`FUN_09eb2b54`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this address getter remains unverified.
+
+`GetHandCardUid`, `GetDeckCardUid`, `GetExtraDeckCardUid`, `GetGraveyardCardUid`, `GetZoneFCardUid`, and `GetFieldSlotUid` were added as one packed-UID accessor batch. Replaying `sessao_20261213_172841` through frame 18,000 reached `GetDeckCardUid` and `GetExtraDeckCardUid` without a mismatch; the other four accessors and the five UID searchers were not reached, so runtime verification remains pending for those functions.
+
+`GetDuelPickEntryCount` (`FUN_09eb2b8c`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this getter remains unverified.
+
+`SetDuelPickIndex` (`FUN_09eb2b28`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this write remains unverified.
 
 `GetDuelZoneCount` (`FUN_09f43664`) was added later. Replaying `sessao_20261213_172841` through frame 18,000 did not reach it, so this accessor remains unverified.
 
@@ -122,7 +151,9 @@ Verified 2026-12-13 on the recorded duel `sessao_20261212_204023` (frames 0-7,80
 
 Written from the EU generated code. The names were cross-checked against the US decompilation's export names (thiago-cipitelli/tagforce-decomp, GPL-3.0), used as a reference only: no code was taken from it.
 
-`duel_data.h` names the known parts of a field-card slot and leaves the rest as `unknownNN`. Effect entries are 8-byte linked-list nodes at `0x09F7C458`, indexed by 16-bit ids; 0 terminates the list. Extend the structures only when the generated code and observed duel state support the field's meaning.
+`duel_data.h` names the known parts of a field-card slot and leaves the rest as `unknownNN`. The pick-state header is at `0x09F790DC`; generated accessors place its current index at +8, entry count at +0x0C, card entries at +0x10, and zone/ordinal pairs at +0x810. Effect entries are 8-byte linked-list nodes at `0x09F7C458`, indexed by 16-bit ids; 0 terminates the list. Extend the structures only when the generated code and observed duel state support the field's meaning.
+
+Packed card UIDs occupy four-byte entries. The low UID bit is stored in bit 5 of the byte at +1; UID bits 1–8 come from bits 6–13 of the halfword at +2. The UID accessors and pile-search swaps share this EU-derived decoding.
 
 ## Coverage
 

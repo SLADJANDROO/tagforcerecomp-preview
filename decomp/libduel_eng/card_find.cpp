@@ -14,9 +14,8 @@ void swap_FindDeckIndexByUid(SwapCtx &x) {
     const uint32_t deckCount = x.at<uint32_t>(record + kRecordDeckCount);
 
     for (uint32_t index = 0; index < deckCount; ++index) {
-        const uint32_t entryAddress = record + kRecordDeckUidEntriesOffset + index * (uint32_t)sizeof(DuelDeckUidEntry);
-        const DuelDeckUidEntry &entry = x.at<DuelDeckUidEntry>(entryAddress);
-        const uint32_t uid = ((((uint32_t)entry.uidHighBits >> 6) & 0xFFu) << 1) | (entry.uidLowBit & 1u);
+        const uint32_t entryAddress = record + kRecordDeckUidEntries + index * (uint32_t)sizeof(DuelCardUidEntry);
+        const uint32_t uid = decodeDuelCardUid(x.at<DuelCardUidEntry>(entryAddress));
         if (uid == requestedUid) {
             x.ret(index);
             return;

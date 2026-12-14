@@ -33,6 +33,11 @@ void swap_GetDuelHostArguments(SwapCtx &x) {
 SwapReg reg_GetDuelHostArguments({"libduel_eng.GetDuelHostArguments", MODULE, offsetOf(0x09F62E10), swap_GetDuelHostArguments, false,
     [](SwapCtx &x, Regions &out) { out.push_back({x.arg(0), sizeof(DuelHostArguments)}); }});
 
+/* FUN_09f62e04(callback): save the callback used by the host-argument export. */
+void swap_SetDuelHostCallback(SwapCtx &x) { x.at<uint32_t>(kDuelHostCallback) = x.arg(0); }
+SwapReg reg_SetDuelHostCallback({"libduel_eng.SetDuelHostCallback", MODULE, fn::SetDuelHostCallback, swap_SetDuelHostCallback, false,
+    [](SwapCtx &, Regions &out) { regions_Word(kDuelHostCallback, out); }});
+
 /* FUN_09f622c4(): address of the two player records used by the duel. */
 void swap_GetDuelPlayerRecords(SwapCtx &x) { x.ret(kDuelPlayerRecords); }
 SwapReg reg_GetDuelPlayerRecords({"libduel_eng.GetDuelPlayerRecords", MODULE, offsetOf(0x09F622C4), swap_GetDuelPlayerRecords, true});
@@ -57,6 +62,24 @@ SwapReg reg_GetDuelSetupValue228({"libduel_eng.GetDuelSetupValue228", MODULE, of
 /* FUN_09f627a4(): another export that returns the duel setup word at offset 0x228. */
 void swap_GetDuelSetupValue228Alt(SwapCtx &x) { x.ret(x.at<uint32_t>(kDuelSetupValue228)); }
 SwapReg reg_GetDuelSetupValue228Alt({"libduel_eng.GetDuelSetupValue228Alt", MODULE, offsetOf(0x09F627A4), swap_GetDuelSetupValue228Alt, true});
+
+/* FUN_09f625ec(modeBit): read one bit of the duel mode word; MIPS variable shifts use the low five index bits. */
+void swap_GetDuelModeBit(SwapCtx &x) {
+    const uint32_t mode = x.at<uint32_t>(kDuelModeFlags);
+    x.ret((mode >> (x.arg(0) & 31u)) & 1u);
+}
+SwapReg reg_GetDuelModeBit({"libduel_eng.GetDuelModeBit", MODULE, fn::GetDuelModeBit, swap_GetDuelModeBit, true});
+
+/* Setup setters store their argument verbatim at the named offsets in the setup block. */
+void swap_SetDuelSetupValue10(SwapCtx &x) { x.at<uint32_t>(kDuelSetupValue10) = x.arg(0); }
+SwapReg reg_SetDuelSetupValue10({"libduel_eng.SetDuelSetupValue10", MODULE, fn::SetDuelSetupValue10, swap_SetDuelSetupValue10, false,
+    [](SwapCtx &, Regions &out) { regions_Word(kDuelSetupValue10, out); }});
+void swap_SetDuelSetupValue224(SwapCtx &x) { x.at<uint32_t>(kDuelSetupValue224) = x.arg(0); }
+SwapReg reg_SetDuelSetupValue224({"libduel_eng.SetDuelSetupValue224", MODULE, fn::SetDuelSetupValue224, swap_SetDuelSetupValue224, false,
+    [](SwapCtx &, Regions &out) { regions_Word(kDuelSetupValue224, out); }});
+void swap_SetDuelSetupValue228(SwapCtx &x) { x.at<uint32_t>(kDuelSetupValue228) = x.arg(0); }
+SwapReg reg_SetDuelSetupValue228({"libduel_eng.SetDuelSetupValue228", MODULE, fn::SetDuelSetupValue228, swap_SetDuelSetupValue228, false,
+    [](SwapCtx &, Regions &out) { regions_Word(kDuelSetupValue228, out); }});
 
 /* FUN_09f62600(): whose turn it is (0 or 1). */
 void swap_GetTurnPlayer(SwapCtx &x) { x.ret(x.at<uint32_t>(kDuelTurnPlayer)); }
@@ -95,6 +118,10 @@ SwapReg reg_GetDuel47DCValue({"libduel_eng.GetDuel47DCValue", MODULE, offsetOf(0
 /* FUN_09f62b8c(): read the unmapped duel global exported as W624 in the US build. */
 void swap_GetDuelGlobal7D4B4(SwapCtx &x) { x.ret(x.at<uint32_t>(kDuelGlobal7D4B4)); }
 SwapReg reg_GetDuelGlobal7D4B4({"libduel_eng.GetDuelGlobal7D4B4", MODULE, offsetOf(0x09F62B8C), swap_GetDuelGlobal7D4B4, true});
+/* FUN_09f62b98(value): store the duel global exported by the neighboring getter as W624. */
+void swap_SetDuelGlobal7D4B4(SwapCtx &x) { x.at<uint32_t>(kDuelGlobal7D4B4) = x.arg(0); }
+SwapReg reg_SetDuelGlobal7D4B4({"libduel_eng.SetDuelGlobal7D4B4", MODULE, fn::SetDuelGlobal7D4B4, swap_SetDuelGlobal7D4B4, false,
+    [](SwapCtx &, Regions &out) { regions_Word(kDuelGlobal7D4B4, out); }});
 
 /* FUN_09f62670(value) / FUN_09f6267c(): store and read global 77880. */
 void swap_SetGlobal77880(SwapCtx &x) { x.at<uint32_t>(kDuelGlobal77880) = x.arg(0); }

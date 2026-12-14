@@ -16,6 +16,7 @@ constexpr uint32_t kDrawFlagsWord = 0x09E4CAE4;
 constexpr uint32_t kSideToDuelPlayer = 0x09E6B6A8;
 /* A word the drawing code tests for "not zero"; its meaning is not mapped yet. */
 constexpr uint32_t kDrawStateWord09E6B6F4 = 0x09E6B6F4;
+constexpr uint32_t kDuelDrawHeapHandle = 0x09E67180;
 
 /* Per-slot scene records: 0xB00 bytes per player, 0xB0 bytes per slot, starting at kSceneRecords + kSceneRecordsFieldOffset. Slots 0xB..0xD
  * are shared "special" records, found through the player's entry in kSpecialSlotPlayerIndex. */
@@ -36,9 +37,19 @@ constexpr uint32_t GetPlayerWord14 = 0x5150628D;       /* word at +0x14 of the p
 constexpr uint32_t GetPlayerWord1C = 0xC16BC388;       /* word at +0x1C of the player's duel record */
 constexpr uint32_t IsPlayerActing = 0xDD6E593F;        /* true while the player can act in the current phase (guess) */
 constexpr uint32_t GetTurnPlayer = 0x488D2E16;
+constexpr uint32_t IsViewPlayer = 0xA2E0910B;
+constexpr uint32_t IsPlayerType0 = 0x46FF14F7;
+constexpr uint32_t FindHandUid = 0xABC739C2;
+constexpr uint32_t CanAttackAny = 0x43595669;
+constexpr uint32_t GetSlotCounter1A90 = 0xB401022D;
+constexpr uint32_t GetSlotCounter1513 = 0xE54F14CE;
+constexpr uint32_t GetSlotCounter1439 = 0x52550FBD;
+constexpr uint32_t GetZoneCount = 0xB4829A57;
+constexpr uint32_t GetListCardLevel = 0xC5CE7413;
 }
 
 namespace fn {
+constexpr uint32_t GetDuelDrawHeapHandle = offsetOf(0x09A2D8DC);
 constexpr uint32_t SetDrawFlags = offsetOf(0x09A1779C);
 constexpr uint32_t FindSortedTableIndex = offsetOf(0x09A16494);
 constexpr uint32_t GetSceneRecord = offsetOf(0x09A21638);
@@ -48,6 +59,15 @@ constexpr uint32_t IsSideTargetAllowed = offsetOf(0x09A76808);
 constexpr uint32_t IsSideActing = offsetOf(0x09A76644);
 constexpr uint32_t IsDrawStateWordSet = offsetOf(0x09A7AB70);
 constexpr uint32_t GetNeutralTurnCode = offsetOf(0x09A765A4);
+constexpr uint32_t IsViewSide = offsetOf(0x09A765D0);
+constexpr uint32_t IsSideType0 = offsetOf(0x09A765E8);
+constexpr uint32_t FindHandUid = offsetOf(0x09A76718);
+constexpr uint32_t CanAttackAny = offsetOf(0x09A76730);
+constexpr uint32_t GetSlotCounter1A90 = offsetOf(0x09A767A8);
+constexpr uint32_t GetSlotCounter1513 = offsetOf(0x09A767C0);
+constexpr uint32_t GetSlotCounter1439 = offsetOf(0x09A767D8);
+constexpr uint32_t GetZoneCount = offsetOf(0x09A76868);
+constexpr uint32_t GetListCardLevel = offsetOf(0x09A76898);
 }
 
 }  // namespace duel_draw

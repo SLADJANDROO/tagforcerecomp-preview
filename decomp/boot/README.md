@@ -62,6 +62,31 @@ pull request per batch; [PROGRESS.md](PROGRESS.md) lists every function and its 
 | Thirty-fifth call chain set: resetting a table of 768 slots, a pair of capped counters, printing to a file through a 1 KB buffer | [chains35.cpp](chains35.cpp), [small.h](small.h) | 3 |
 | Thirty-sixth call chain set: three graphics chip command builders (a jump over reserved list space, an address command, a fixed text drawing setup) | [chains36.cpp](chains36.cpp), [small.h](small.h) | 3 |
 | Thirty-seventh call chain set: a best-fit block search, one of three 16-bit values from a table entry, stepping a ring of queued items | [chains37.cpp](chains37.cpp), [small.h](small.h) | 3 |
+| Thirty-eighth call chain set: a heap's used and free totals, setting a level on an "EHF" object, closing an entry by id | [chains38.cpp](chains38.cpp), [small.h](small.h) | 3 |
+| Thirty-ninth call chain set: formatted text drawn in a box (two forms), adding experience with level-ups | [chains39.cpp](chains39.cpp), [small.h](small.h) | 3 |
+| Fortieth call chain set: a fixed set of nine card ids, copying graphics vertices with an offset, copying a table of nine records | [chains40.cpp](chains40.cpp), [small.h](small.h) | 3 |
+| Forty-first call chain set: two more fixed sets of nine card ids, a scene pass started only for kind 5 | [chains41.cpp](chains41.cpp), [small.h](small.h) | 3 |
+| Forty-second call chain set: another fixed set of nine card ids, removing an entry from a list of 260-byte entries, a two-mode setup on a handle | [chains42.cpp](chains42.cpp), [small.h](small.h) | 3 |
+| Forty-third call chain set: three values of a table entry, freeing four held blocks back to their pool | [chains43.cpp](chains43.cpp), [small.h](small.h) | 2 |
+| Forty-fourth call chain set: a small request for kinds 1, 2 and 5, two values scaled from 0..58 to 0..10 and passed on | [chains44.cpp](chains44.cpp), [small.h](small.h) | 2 |
+| Forty-fifth call chain set: an entry's data inside a pack file, posting a network entry's message | [chains45.cpp](chains45.cpp), [small.h](small.h) | 2 |
+| Forty-sixth call chain set: a binary search in a fixed table of 111 keyed entries, setting the drawing scissor and region | [chains46.cpp](chains46.cpp), [small.h](small.h) | 2 |
+| Forty-seventh call chain set: whether a character is an upper-case or a lower-case letter | [chains47.cpp](chains47.cpp), [small.h](small.h) | 2 |
+| Forty-eighth call chain set: finishing a text box, the start-up of the game's systems | [chains48.cpp](chains48.cpp), [small.h](small.h) | 2 |
+| Forty-ninth call chain set: removing a network entry, a binary search in a fixed table of 101 entries keyed by 16-bit codes | [chains49.cpp](chains49.cpp), [small.h](small.h) | 2 |
+| Fiftieth call chain set: building a two-part panel on the current layer, drawing a text line at a given position | [chains50.cpp](chains50.cpp), [small.h](small.h) | 2 |
+| Fifty-first call chain set: a request that only runs for kind 5, a binary search in a sorted table of ids | [chains51.cpp](chains51.cpp), [small.h](small.h) | 2 |
+| Fifty-second call chain set: drawing a two-part count badge, resetting the screen state block | [chains52.cpp](chains52.cpp), [small.h](small.h) | 2 |
+| Fifty-third call chain set: reading one of four flags from a record, a check for ten fixed card ids | [chains53.cpp](chains53.cpp), [small.h](small.h) | 2 |
+| Fifty-fourth call chain set: two more checks for fixed lists of ten card ids | [chains54.cpp](chains54.cpp), [small.h](small.h) | 2 |
+| Fifty-fifth call chain set: one more fixed card id list, a node's horizontal span clipped to the screen | [chains55.cpp](chains55.cpp), [small.h](small.h) | 2 |
+| Fifty-sixth call chain set: sending a network entry's message with a 16-bit tag | [chains56.cpp](chains56.cpp), [small.h](small.h) | 1 |
+| Fifty-seventh call chain set: freeing open streams' buffers, a deck recipe's name in the game's language | [chains57.cpp](chains57.cpp), [small.h](small.h) | 2 |
+| Fifty-eighth call chain set: writing a number as 16-bit text | [chains58.cpp](chains58.cpp), [small.h](small.h) | 1 |
+| Fifty-ninth call chain set: running a step into a fresh display list and sending it | [chains59.cpp](chains59.cpp), [small.h](small.h) | 2 |
+| Sixtieth call chain set: a third display list run, the growth progress from the system save | [chains60.cpp](chains60.cpp), [small.h](small.h) | 2 |
+| Sixty-first call chain set: a fourth display list run, taking an entry out of a ring list by id | [chains61.cpp](chains61.cpp), [small.h](small.h) | 2 |
+| Sixty-second call chain set: a fifth display list run, a duelist's short value from the game state | [chains62.cpp](chains62.cpp), [small.h](small.h) | 2 |
 
 ## Window drawing ([window.cpp](window.cpp), [window_content.cpp](window_content.cpp), [window.h](window.h), [boot.h](boot.h))
 
@@ -1072,3 +1097,364 @@ Checked:
   (the function is pure) for that function only. Active swaps went from 1,930 to 1,933.
 - A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean
   (2 of the 3 reached in play).
+
+## Thirty-eighth call chain set ([chains38.cpp](chains38.cpp), [small.h](small.h))
+
+- Adding up a heap's used and free block lengths and storing the two totals where asked.
+- Setting a level on an object that starts with the "EHF" mark: limited by the object's own limit, remembered
+  globally, with the first level kept, then applied.
+- Closing an entry found by its id: flushing its data first, or only marking it to close later when it is busy.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 6,601 times. The hash was the same with
+  the swaps on and skipped (`43ef83f924b80b84`). A deliberate mistake (used and free totals swapped) changed the
+  results. Verify did not flag it, since the totals go to memory, which verify does not compare here. Active swaps
+  went from 1,933 to 1,936.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean
+  (1 of the 3 reached in play).
+
+## Thirty-ninth call chain set ([chains39.cpp](chains39.cpp), [small.h](small.h))
+
+- Drawing formatted text in a box: the text is formatted (extra arguments wait at the top of a 3,200-byte frame),
+  a 2 KB buffer is cleared, the text is converted into it and drawn. One form takes the box in whole pixels and
+  turns it into 1/64 units, the other takes 1/64 units already.
+- Adding experience: unless the level is already 99, the amount is added and the level goes up while the total
+  reaches the next level's need; the answer is how many levels were gained.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 6,551 times. Its level-need hook answers a
+  growing need (8 times the level squared), so the level-up loop always ends. The hash was the same with the swaps on
+  and skipped (`f3ab30e949e61fc8`). A deliberate mistake in the level-up test changed the results. Active swaps went
+  from 1,936 to 1,939.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  None of the 3 is reached in that replay, so they are marked done rather than verified.
+
+## Fortieth call chain set ([chains40.cpp](chains40.cpp), [small.h](small.h))
+
+- Telling whether a card id is one of nine particular cards.
+- Reserving room for 10-byte vertices in a graphics list, copying them there and moving each by an offset.
+- Clearing a 616-byte copy and, when the table is ready (state 30), copying each of its 68-byte records into it.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 6,626 times. The hash was the same with
+  the swaps on and skipped (`da240c6684605fa0`). A deliberate mistake (one card id left out) was flagged by verify for
+  the card check only. Active swaps went from 1,939 to 1,942.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  None of the 3 is reached in that replay, so they are marked done rather than verified.
+
+## Forty-first call chain set ([chains41.cpp](chains41.cpp), [small.h](small.h))
+
+- Two more checks against fixed sets of nine card ids (one answers 1 on a match, the other 0), sharing one helper.
+- A scene pass for kind 5 only: a small description is built on the stack (two pointers and a 3-byte colour from a
+  fixed place), the pass is prepared for a target and run with scale 1.0. Any other kind answers 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 6,645 times. The hash was the same with
+  the swaps on and skipped (`413e8046b76e0546`). A deliberate mistake (one card id changed) was flagged by verify
+  for that check only. Active swaps went from 1,942 to 1,945.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  None of the 3 is reached in that replay, so they are marked done rather than verified.
+
+## Forty-second call chain set ([chains42.cpp](chains42.cpp), [small.h](small.h))
+
+- Another check against a fixed set of nine card ids.
+- Removing an entry from a list of 260-byte entries: the first one whose first word matches is covered by moving
+  the later entries down, and the count goes down by one (also when nothing matched).
+- A two-mode setup on a handle: mode 0 looks it up, binds it as kind 2 and starts it with 2; mode 1 binds the handle
+  itself as kind 6 and starts it with 0; other modes give back the handle.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 6,633 times. The hash was the same with
+  the swaps on and skipped (`4724edc9e4faa4f9`). A deliberate mistake (one card id changed) was flagged by verify
+  for that check only. Active swaps went from 1,945 to 1,948.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  None of the 3 is reached in that replay, so they are marked done rather than verified.
+
+## Forty-third call chain set ([chains43.cpp](chains43.cpp), [small.h](small.h))
+
+- Copying three values of a table into a caller's buffer: the first three words for 0, the 16-bit values at
+  +28/+30/+32 for 1, and those of a later entry (8 bytes apart) for any other number.
+- Freeing each of four held blocks that is set back to its pool and clearing it.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,953 times. The hash was the same with
+  the swaps on and skipped (`64e47c07d04a1b7c`). A deliberate mistake in the 16-bit offsets changed that
+  function's results only. Active swaps went from 1,948 to 1,950.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The block freeing is reached in play (verified); the table copy is not (done).
+
+## Forty-fourth call chain set ([chains44.cpp](chains44.cpp), [small.h](small.h))
+
+- Building a small request for kinds 1, 2 and 5: an object's word at +16 and two fixed bytes, sent on; other
+  kinds do nothing. Returns 0.
+- Scaling two values by 10/58 (86 when negative) and passing them on with a base value that has bit 20 cleared.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,913 times. The hash was the same with
+  the swaps on and skipped (`bbf5829d35e348c8`). A deliberate mistake in the negative-value case changed that
+  function's results only (the verify run did not flag it, because it only changes a value passed to another
+  function). Active swaps went from 1,950 to 1,952.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The scaling is reached in play (verified); the request is not (done).
+
+## Forty-fifth call chain set ([chains45.cpp](chains45.cpp), [small.h](small.h))
+
+- Finding an entry's data inside a pack file: 0 when the pack is missing or invalid or the entry is not there,
+  else the data's address, with its size written out when asked.
+- Posting a network entry's message: only in network state 11 and when the entry (164 bytes each) is in state 2,
+  50 bytes go into a cleared 128-byte message buffer and are sent on; returns 1, else 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,901 times. The first run showed a
+  difference: the original leaves 11 in a spare register when the network is not ready; that was fixed. After the
+  fix the hash was the same with the swaps on and skipped (`543973dd1e40016f`). A deliberate mistake in the
+  written size changed the results. Active swaps went from 1,952 to 1,954.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The pack lookup is reached in play (verified); the network post is not (done).
+
+## Forty-sixth call chain set ([chains46.cpp](chains46.cpp), [small.h](small.h))
+
+- A binary search in a fixed, sorted table of 111 six-byte entries (key byte, flags byte, 16-bit value): returns the
+  value and the low four flag bits, or -1 when the key is not there.
+- Setting the drawing scissor and region: remembers the rectangle and, when sending is on, sends the four GPU
+  commands for it (0xD4/0xD5 scissor, 0x15/0x16 region).
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,958 times. The hash was the same with
+  the swaps on and skipped (`dca8e3c34e5780da`). A deliberate mistake in the returned value changed the results, and
+  the verify run flagged the search only (3,222 times). (A first mistake in flag bit 3 was not seen: the table's
+  flags all fit in three bits.) Active swaps went from 1,954 to 1,956.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Both are reached in play (verified).
+
+## Forty-seventh call chain set ([chains47.cpp](chains47.cpp), [small.h](small.h))
+
+- Whether a character is an upper-case letter: A-Z, the Latin-1 capitals 0xC0-0xDE and the even code points of
+  Latin Extended-A (256-383).
+- Whether a character is a lower-case letter: a-z, the Latin-1 small letters 0xE0-0xFF and the odd code points of
+  Latin Extended-A.
+- Both share one letter test that leaves the scratch registers as the game does.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,908 times. The hash was the same with
+  the swaps on and skipped (`b67048492b82bb7b`). A deliberate mistake in the lower-case Latin-1 range changed the
+  results and was flagged by verify for that function only (14 times). Active swaps went from 1,956 to 1,958.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Forty-eighth call chain set ([chains48.cpp](chains48.cpp), [small.h](small.h))
+
+- Finishing a text box: reads its state, resets it and clears its flag when there is one, sends its text on and
+  returns 1 (none), 3, 4 or 5 depending on the state.
+- The start-up of the game's systems: starts five start-up scripts, clears the 0x107B8-byte system state, resets the
+  sound channels, makes a 16 KB heap, runs the other start-up steps, stores their results and sets the save
+  defaults.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,986 times. The hash was the same with
+  the swaps on and skipped (`5e389b3a1daf5eb0`). A deliberate mistake in the text box result changed the results
+  (the verify run did not flag it). Active swaps went from 1,958 to 1,960.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Both are reached in play (verified).
+
+## Forty-ninth call chain set ([chains49.cpp](chains49.cpp), [small.h](small.h))
+
+- Removing a network entry: clears it, moves the later entries (up to the spare ninth) one place down, clears the
+  spare and lowers the entry count.
+- A binary search in a fixed, sorted table of 101 six-byte entries keyed by 16-bit codes: when found, copies two
+  bytes out, puts the low four bits of a third into the output's third byte and returns 1, else 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,996 times. The hash was the same with
+  the swaps on, skipped and verified (`32508e72e7e9aa2f`). The search reads its output's third byte before writing
+  it, so it declares those three bytes for verify (with no declared memory the verify run read the byte the
+  original had already written). A deliberate mistake in the low four bits changed the results and was flagged by
+  verify for the search only (5,051 times). Active swaps went from 1,960 to 1,962.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Fiftieth call chain set ([chains50.cpp](chains50.cpp), [small.h](small.h))
+
+- Building a panel: with a current layer and bit 3 of the context flags set, finds the node, takes its first child,
+  attaches it to the layer, sizes it 23 x 11 cells and sets two cell ranges.
+- Drawing a text line: copies the four default colours, builds the draw colours, saves the text mode, sets the font,
+  spacing, no width limit and alignment, draws at (x, y) scaled by 64 with the width left to the 480-pixel screen
+  edge, then restores the mode.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,988 times, with every call they make
+  caught and recorded with all of its arguments. The hash was the same with the swaps on, skipped and verified
+  (`4cac13da16aa423a`). A deliberate mistake in one cell range changed the hash for the panel only. Active swaps
+  went from 1,962 to 1,964.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Fifty-first call chain set ([chains51.cpp](chains51.cpp), [small.h](small.h))
+
+- A request for kind 5 only: copies a three-byte header to the stack, asks for two results through a pair of
+  pointers to stack words, prepares, builds a message from the two results and sends it (returns 2, else 0).
+- A binary search in a sorted table of ids (count at +14, entry list at +8), comparing entries without their top bit;
+  returns the address of the matching slot or 0. Like the original, it starts with the upper bound at the count and
+  stops once the lower bound reaches the middle, so the first slot is never matched.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,991 times, with random sorted tables and
+  every call the request makes caught. The hash was the same with the swaps on, skipped and verified
+  (`2efa18da90f1308d`). A deliberate mistake in the search's lower bound was flagged by verify 461 times (and,
+  run without verify, crashed the game, since the search is used in play). Active swaps went from 1,964 to 1,966.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The search is reached in play (verified); the request is not (done).
+
+## Fifty-second call chain set ([chains52.cpp](chains52.cpp), [small.h](small.h))
+
+- Drawing a count badge: for a positive count, attaches the node to the first badge layer with its frame sprite,
+  then finds the child, attaches it to the second layer and picks the sprite for the count (clamped to 1..12).
+- Resetting the screen state block (92 bytes): 480 x 272 for both the screen and the scissor size, a flag of 1,
+  the values 50000 and 10000 and four 16s; everything else 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,911 times. The hash was the same with
+  the swaps on and skipped (`d69979940200da56`). Under verify the reset declares its 92 bytes, so verify runs it
+  several times and its fill call is caught more often, which changes the plugin hash; verify itself reported no
+  mismatch. A deliberate mistake (one default value and the count sprite) changed the hash for both and was flagged
+  by verify for the reset 9,912 times. Active swaps went from 1,966 to 1,968.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The reset is reached in play (verified); the badge is not (done).
+
+## Fifty-third call chain set ([chains53.cpp](chains53.cpp), [small.h](small.h))
+
+- Reading a flag: gets the record and returns bit 5, 6 or 7 of its second byte (for 0, 1, 2) or bit 0 of its third
+  byte (for 3); anything else gives 0.
+- A check for ten fixed card ids: 1 for 5509 to 5517 and for 4893, else 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,991 times, with ids around the edges of
+  the list. The hash was the same with the swaps on, skipped and verified (`94a05eda09c5ac7e`). A deliberate mistake
+  in both changed the hash for both and was flagged by verify 383 times for the id check. Active swaps went from
+  1,968 to 1,970.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Fifty-fourth call chain set ([chains54.cpp](chains54.cpp), [small.h](small.h))
+
+- Two more fixed card id lists, each of ten ids, sharing one small "is it in the list" helper: 5645 to 5647, 5296,
+  5295, 5291, 5286, 5284, 5195 and 5182; and 6752 to 6757 with 6658 to 6661.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,908 times, with ids on and right next to
+  the list entries. The hash was the same with the swaps on, skipped and verified (`d8ba0ac22b8b2460`). A deliberate
+  mistake in one id of each list changed the hash for both and was flagged by verify 661 and 1,063 times. Active
+  swaps went from 1,970 to 1,972.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Fifty-fifth call chain set ([chains55.cpp](chains55.cpp), [small.h](small.h))
+
+- One more fixed card id list of ten: 6207, 6186 to 6188, 6175, 5239, 4678, 4392, 4068 and 4069.
+- Setting a node's horizontal span: when the start is left of both the end and the 480-pixel screen edge, clamps the
+  start to 0 and the end to 480, sizes the node to the width and places it at (start, y).
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,908 times, with spans from off the left
+  edge to past the right edge. The hash was the same with the swaps on, skipped and verified (`1f4d30be379a2222`). A
+  deliberate mistake in both changed the hash for both and was flagged by verify 959 times for the id list. Active
+  swaps went from 1,972 to 1,974.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Fifty-sixth call chain set ([chains56.cpp](chains56.cpp), [small.h](small.h))
+
+- Sending a network entry's message: like the post in the forty-fifth set, but copies the 50 bytes from src+4 and
+  also stores the 16-bit tag at src into the message buffer before sending.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, with the network state and the entry state chosen at random and
+  every call it makes caught. The hash was the same with the swap on, skipped and verified (`d1f19b5a79795697`). A
+  deliberate mistake in the copy length changed the hash. Active swaps went from 1,974 to 1,975.
+- A full replay gave 15 of 15 identical screenshots with the swap on and skipped, and a long verify replay was clean.
+  Not reached in play (done).
+
+## Fifty-seventh call chain set ([chains57.cpp](chains57.cpp), [small.h](small.h))
+
+- Freeing stream buffers: walks the chain of stream blocks at ctx+604 (next, count, first stream; 92 bytes each)
+  and frees, through ctx, the buffer at +16 of each stream whose flags at +12 have bit 0x80, then clears it.
+- A deck recipe's name: when "RCPnnn.ydc" exists in the archive, opens "recipe_name_x.bin" with x replaced by the
+  language letter from "jegfis" and returns its entry for the id; else 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,992 times, with random stream chains and
+  the file opener answering from the file name it is given. The hash was the same with the swaps on, skipped and
+  verified (`43d218ad15d947d6`). A deliberate mistake in each changed the hash. Active swaps went from 1,975 to 1,977.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The recipe name is reached in play (verified); the stream cleanup is not (done).
+
+## Fifty-eighth call chain set ([chains58.cpp](chains58.cpp), [small.h](small.h))
+
+- Writing a number as 16-bit text: digits lowest first, padded with '0' to a width, ended with 0, then reversed;
+  returns the length. The game takes each digit as the remainder by 15 (10 to 14 become a given letter plus the
+  remainder) while stepping the value down by tens; the swap keeps that exactly.
+
+Checked:
+- The direct-call plugin made 20,000 random calls with small, negative and large values and random widths. The hash
+  was the same with the swap on, skipped and verified (`c87080c9e5fa3ada`). A deliberate mistake (remainder by 16)
+  changed the hash. Active swaps went from 1,977 to 1,978.
+- A full replay gave 15 of 15 identical screenshots with the swap on and skipped, and a long verify replay was clean.
+  Not reached in play (done).
+
+## Fifty-ninth call chain set ([chains59.cpp](chains59.cpp), [small.h](small.h))
+
+- Two siblings that close the current display list at base + sync - 8, open one on the current layer, run a step on
+  it (0883599C, or 08835918 with the word at 0x08903984), close that, reopen the layer's list with its size kept on the
+  stack, make it the base and send it to the graphics chip as kind 2. They share one template.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,908 times, with every display list call
+  caught and the opener filling in the size slot. The hash was the same with the swaps on, skipped and verified
+  (`68faee0d05db072c`). A deliberate mistake (base - 4, kind 3) changed the hash for both. Active swaps went from
+  1,978 to 1,980.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Sixtieth call chain set ([chains60.cpp](chains60.cpp), [small.h](small.h))
+
+- A third display list run like the fifty-ninth set, with 08834DF0(list, a, b) as the step and a 48-byte frame.
+- Growth progress: reads the system save's level (+80) and points (+84); the next level's total is 0883D768(level+1).
+  Kind 0 gives the points, 1 the next total, 2 the points still needed (0 when the next total is 0), others 0.
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,931 times, with every call they make
+  caught and kinds 0 to 4. The hash was the same with the swaps on, skipped and verified (`c9a95e1a8cc6b090`). A
+  deliberate mistake in each changed the hash for both. Active swaps went from 1,980 to 1,982.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).
+
+## Sixty-first call chain set ([chains61.cpp](chains61.cpp), [small.h](small.h))
+
+- A fourth display list run like the fifty-ninth set: the opened list goes through 0883599C and then
+  0883967C(that, a, b, c, d, e), with the last two in r8 and r9.
+- Taking an entry out of a ring list (next at +0, previous at +4) by its 16-bit id at +30: clears its +8 word,
+  releases it through 08832794 when +16 is set, unlinks it and returns the new head (0 when it was alone; the head
+  unchanged when no entry matches).
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,930 times, with rings of 1 to 4 entries
+  and every call they make caught. The hash was the same with the swaps on, skipped and verified
+  (`d7be0b6f69f5d54d`). A deliberate mistake in each changed the hash for both. Active swaps went from 1,982 to 1,984.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  The ring removal is reached in play (verified); the list run is not (done).
+
+## Sixty-second call chain set ([chains62.cpp](chains62.cpp), [small.h](small.h))
+
+- A fifth display list run, the same as the sixty-first set's with 088398A8 as the step.
+- A duelist's short value from the game state (0883F4EC): side 0 uses the entries at +288 and +1080, side 1 at +684
+  and +1476. When the first entry's count is below 2 the answer is its value at +8; otherwise, in a tag duel (byte
+  +282 is 2), the partner's entry is tried the same way; anything else gives 4. Register r1 keeps the last "below 2"
+  test, as in the original (the first test run caught it).
+
+Checked:
+- The direct-call plugin made 20,000 random calls, each function at least 9,890 times, with random counts, values
+  and tag flags in a fake game state and every call they make caught. The hash was the same with the swaps on,
+  skipped and verified (`d79773fc35b0899a`). A deliberate mistake in each changed the hash for both. Active swaps
+  went from 1,984 to 1,986.
+- A full replay gave 15 of 15 identical screenshots with the swaps on and skipped, and a long verify replay was clean.
+  Neither is reached in play (done).

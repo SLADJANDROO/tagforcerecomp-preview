@@ -6,22 +6,14 @@
 namespace {
 using namespace duel_eng;
 
-struct HandUidEntry {
-    uint8_t unknown00;
-    uint8_t uidLowBit;
-    uint16_t uidHighBits;
-};
-static_assert(sizeof(HandUidEntry) == 4, "hand UID entry layout");
-
 void swap_FindHandIndexByUid(SwapCtx &x) {
     const uint32_t record = playerRecord(x.arg(0));
     const uint32_t requestedUid = x.arg(1);
     const uint32_t count = x.at<uint32_t>(record + kRecordHandCount);
 
     for (uint32_t index = 0; index < count; ++index) {
-        const uint32_t address = record + kRecordHandUidEntries + index * sizeof(HandUidEntry);
-        const HandUidEntry &entry = x.at<HandUidEntry>(address);
-        const uint32_t uid = ((((uint32_t)entry.uidHighBits >> 6) & 0xFFu) << 1) | (entry.uidLowBit & 1u);
+        const uint32_t address = record + kRecordHandUidEntries + index * sizeof(DuelCardUidEntry);
+        const uint32_t uid = decodeDuelCardUid(x.at<DuelCardUidEntry>(address));
         if (uid == requestedUid) {
             x.ret(index);
             return;

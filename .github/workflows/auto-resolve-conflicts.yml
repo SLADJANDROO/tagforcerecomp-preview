@@ -1,0 +1,52 @@
+name: Auto-resolve PR conflicts
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge base into conflicting PR branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -u
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" repo
+          cd repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ "$EVENT" = "pull_request_target" ]; then
+            prs="$PR_NUMBER"
+          else
+            prs=$(gh pr list --repo "$REPO" --state open --json number --jq '.[].number')
+          fi
+
+          for pr in $prs; do
+            info=$(gh pr view "$pr" --repo "$REPO" --json headRefName,baseRefName,isCrossRepository,mergeable \
+              --jq '[.headRefName,.baseRefName,.isCrossRepository,.mergeable]|@tsv')
+            IFS=$'\t' read -r head base cross mergeable <<<"$info"
+            [ "$cross" = "true" ] && { echo "#$pr: fork PR, skipping"; continue; }
+            [ "$mergeable" = "MERGEABLE" ] && { echo "#$pr: no conflicts"; continue; }
+
+            git fetch -q origin "$base" "$head"
+            git checkout -q -B "pr-$pr" "origin/$head"
+            # On conflicts, keep the PR branch's version
+            if git merge --no-edit -X ours "origin/$base" -m "Merge $base into $head (auto-resolved conflicts)"; then
+              git push origin "HEAD:$head" && echo "#$pr: resolved and pushed"
+            else
+              echo "#$pr: could not auto-resolve (e.g. modify/delete conflicts)"
+              git merge --abort
+            fi
+          done

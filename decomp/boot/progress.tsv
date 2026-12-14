@@ -1036,3 +1036,56 @@
 088377fc	verified	54 chains37	20000 direct calls: same results with swaps on and skipped
 0883ddb4	verified	54 chains37	20000 direct calls: same results with swaps on and skipped
 0885160c	verified	54 chains37	20000 direct calls: same results with swaps on and skipped
+08837480	verified	55 chains38	20000 direct calls: same results with swaps on and skipped
+0882fcd4	verified	55 chains38	20000 direct calls: same results with swaps on and skipped
+0885f7e0	verified	55 chains38	20000 direct calls: same results with swaps on and skipped
+08844038	done	56 chains39	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+088441a4	done	56 chains39	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0883d7e4	done	56 chains39	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0884c584	done	57 chains40	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08856144	done	57 chains40	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+088677d8	done	57 chains40	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0884cb00	done	58 chains41	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0884dddc	done	58 chains41	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08823dac	done	58 chains41	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0884e26c	done	59 chains42	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08833c24	done	59 chains42	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0882be30	done	59 chains42	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0883d9e4	done	60 chains43	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08863e30	verified	60 chains43	20000 direct calls: same results with swaps on and skipped
+08824fd8	done	61 chains44	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0885dfec	verified	61 chains44	20000 direct calls: same results with swaps on and skipped
+08833540	verified	62 chains45	20000 direct calls: same results with swaps on and skipped
+0886766c	done	62 chains45	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08840664	verified	63 chains46	20000 direct calls: same results with swaps on and skipped
+0883b3e4	verified	63 chains46	20000 direct calls: same results with swaps on and skipped
+0884145c	done	64 chains47	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08841560	done	64 chains47	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0886aaf8	verified	65 chains48	20000 direct calls: same results with swaps on and skipped
+0883d30c	verified	65 chains48	20000 direct calls: same results with swaps on and skipped
+08868a78	done	66 chains49	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+08840758	done	66 chains49	20000 direct calls: same results with swaps on and skipped; not reached in the replay
+0885a1bc	done	67 chains50	20000 direct calls with every callee caught: same results with swaps on and skipped; not reached in the replay
+08856a24	done	67 chains50	20000 direct calls with every callee caught: same results with swaps on and skipped; not reached in the replay
+0882402c	done	68 chains51	20000 direct calls with every callee caught: same results with swaps on and skipped; not reached in the replay
+0883794c	verified	68 chains51	reached in the replay; verify clean; 20000 direct calls on random tables: same results; mutation flagged 461 times
+08855470	done	69 chains52	20000 direct calls with every callee caught: same results with swaps on and skipped; not reached in the replay
+0883bc14	verified	69 chains52	reached in the replay; verify (92-byte block) clean; mutation flagged 9912 times
+0883f400	done	70 chains53	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c430	done	70 chains53	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c604	done	71 chains54	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884c9a4	done	71 chains54	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884ccd8	done	72 chains55	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+08857808	done	72 chains55	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0886771c	done	73 chains56	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+0881064c	done	74 chains57	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+0884a5cc	verified	74 chains57	20000 direct calls plus a full replay with verify: same results; reached in play
+08840cc0	done	75 chains58	20000 direct calls: same results with swaps on, skipped and verified; not reached in the replay
+08835d40	done	76 chains59	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+08835c98	done	76 chains59	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+08834d3c	done	77 chains60	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+0883d878	done	77 chains60	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+08836620	done	78 chains61	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+08832704	verified	78 chains61	20000 direct calls plus a full replay with verify: same results; reached in play
+088368f8	done	79 chains62	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay
+0886c888	done	79 chains62	20000 direct calls with every callee caught: same results with swaps on, skipped and verified; not reached in the replay

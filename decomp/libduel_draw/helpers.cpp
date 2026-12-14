@@ -49,6 +49,10 @@ uint32_t sceneRecordAddress(SwapCtx &x, int32_t player, int32_t slot) {
 
 void drawFlagsRegions(SwapCtx &, Regions &out) { out.push_back({kDrawFlagsWord, 4}); }
 
+/* FUN_09a2d8dc(): shared heap handle used by duel drawing. */
+void swap_GetDuelDrawHeapHandle(SwapCtx &x) { x.ret(x.at<uint32_t>(kDuelDrawHeapHandle)); }
+SwapReg reg_GetDuelDrawHeapHandle({"libduel_draw.GetDuelDrawHeapHandle", MODULE, fn::GetDuelDrawHeapHandle, swap_GetDuelDrawHeapHandle, true});
+
 /* FUN_09a1779c(mask, mode) */
 void swap_SetDrawFlags(SwapCtx &x) { x.ret(setDrawFlags(x, x.arg(0), (int32_t)x.arg(1))); }
 SwapReg reg_SetDrawFlags({"libduel_draw.SetDrawFlags", MODULE, fn::SetDrawFlags, swap_SetDrawFlags, false, drawFlagsRegions});
@@ -86,5 +90,39 @@ SwapReg reg_IsDrawStateWordSet({"libduel_draw.IsDrawStateWordSet", MODULE, fn::I
 /* FUN_09a765a4(): 2 when the engine reports the neutral turn player, else 0. */
 void swap_GetNeutralTurnCode(SwapCtx &x) { x.ret(x.callNid(eng_export::GetTurnPlayer) == kNeutralTurnPlayer ? 2u : 0u); }
 SwapReg reg_GetNeutralTurnCode({"libduel_draw.GetNeutralTurnCode", MODULE, fn::GetNeutralTurnCode, swap_GetNeutralTurnCode, true});
+
+/* FUN_09a765d0(side): whether the player behind this screen side is the viewed player. */
+void swap_IsViewSide(SwapCtx &x) { x.ret(x.callNid(eng_export::IsViewPlayer, duelPlayerOfSide(x, (int32_t)x.arg(0)))); }
+SwapReg reg_IsViewSide({"libduel_draw.IsViewSide", MODULE, fn::IsViewSide, swap_IsViewSide, true});
+
+/* FUN_09a765e8(side): whether the player behind this screen side is of type 0. */
+void swap_IsSideType0(SwapCtx &x) { x.ret(x.callNid(eng_export::IsPlayerType0, duelPlayerOfSide(x, (int32_t)x.arg(0)))); }
+SwapReg reg_IsSideType0({"libduel_draw.IsSideType0", MODULE, fn::IsSideType0, swap_IsSideType0, true});
+
+/* FUN_09a76718(side, uid): index of the UID in that player's hand. */
+void swap_FindHandUid(SwapCtx &x) { x.ret(x.callNid(eng_export::FindHandUid, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_FindHandUid({"libduel_draw.FindHandUid", MODULE, fn::FindHandUid, swap_FindHandUid, true});
+
+/* FUN_09a76730(side, slot, argument): whether that player's slot can attack any target. */
+void swap_CanAttackAny(SwapCtx &x) { x.ret(x.callNid(eng_export::CanAttackAny, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1), x.arg(2))); }
+SwapReg reg_CanAttackAny({"libduel_draw.CanAttackAny", MODULE, fn::CanAttackAny, swap_CanAttackAny, true});
+
+/* Slot counters from the player's duel state. */
+void swap_GetSlotCounter1A90(SwapCtx &x) { x.ret(x.callNid(eng_export::GetSlotCounter1A90, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_GetSlotCounter1A90({"libduel_draw.GetSlotCounter1A90", MODULE, fn::GetSlotCounter1A90, swap_GetSlotCounter1A90, true});
+
+void swap_GetSlotCounter1513(SwapCtx &x) { x.ret(x.callNid(eng_export::GetSlotCounter1513, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_GetSlotCounter1513({"libduel_draw.GetSlotCounter1513", MODULE, fn::GetSlotCounter1513, swap_GetSlotCounter1513, true});
+
+void swap_GetSlotCounter1439(SwapCtx &x) { x.ret(x.callNid(eng_export::GetSlotCounter1439, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_GetSlotCounter1439({"libduel_draw.GetSlotCounter1439", MODULE, fn::GetSlotCounter1439, swap_GetSlotCounter1439, true});
+
+/* FUN_09a76868(side, zone): number of cards in the player's zone. */
+void swap_GetZoneCount(SwapCtx &x) { x.ret(x.callNid(eng_export::GetZoneCount, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_GetZoneCount({"libduel_draw.GetZoneCount", MODULE, fn::GetZoneCount, swap_GetZoneCount, true});
+
+/* FUN_09a76898(side, index): card level from that player's current list. */
+void swap_GetListCardLevel(SwapCtx &x) { x.ret(x.callNid(eng_export::GetListCardLevel, duelPlayerOfSide(x, (int32_t)x.arg(0)), x.arg(1))); }
+SwapReg reg_GetListCardLevel({"libduel_draw.GetListCardLevel", MODULE, fn::GetListCardLevel, swap_GetListCardLevel, true});
 
 }  // namespace
