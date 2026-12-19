@@ -2,7 +2,7 @@
  * packed command-49 publisher. See docs/tf1effects/CLOSING_SMALL_STEPS.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -37,11 +37,11 @@ static_assert(offsetof(StatisticsOutput, defense) == kDefenseInOutput);
  * calculator the output buffer at +20. */
 void statisticDifference(SwapCtx &x) {
     GuestStack frame(x, kFrameBytes);
-    const uint32_t saved = x.c->r[31];
-    x.at<uint32_t>(frame.addr() + kSavedReturnInFrame) = saved;
+    // Reload from guest memory after the call, including any callee writes.
+    x.at<uint32_t>(frame.addr() + kSavedReturnInFrame) = x.c->r[31];
     const uint32_t output = frame.addr() + kOutputInFrame;
     x.c->r[6] = output;
-    next_callbacks::callAt(x, fn::CalculateFieldCardStatistics, offsetOf(site::Statistics));
+    step::callWithReturnSite(x, fn::CalculateFieldCardStatistics, site::Statistics);
     const StatisticsOutput &stats = x.at<StatisticsOutput>(output);
     x.c->r[3] = stats.defense;
     x.c->r[2] = stats.attack;
@@ -59,20 +59,21 @@ void requestAcceptedFlag(SwapCtx &x) {
     x.c->r[5] = first;
     x.c->r[6] = second;
     x.c->r[7] = third;
-    next_callbacks::callAt(x, fn::RequestWithPointer, offsetOf(site::Request));
-    x.ret(x.c->r[2] ? kRequestAccepted : 0);
+    const uint32_t requestResult = step::callWithReturnSite(x, fn::RequestWithPointer, site::Request);
+    x.ret(requestResult != 0 ? kRequestAccepted : 0);
 }
 
-/** Command 49, selector 10: word0 = argument 0; word1 packs argument 1 (low
- * half) with a byte built from the low nibbles of arguments 2 and 4 and the
- * low byte of argument 3, in that order. Tail-calls the shared publisher. */
+// Command 49, selector 10. The first payload word is argument 0.
+// The second word holds arg1[15:0], arg2[3:0], arg4[3:0], arg3[7:0]
+// from least to most significant. Keep both pieces visible to the publisher.
 void publishSelectorTenNibbles(SwapCtx &x) {
-    const uint32_t nibbles = ((x.arg(4) & kNibble) << 4) | (x.arg(2) & kNibble);
-    const uint32_t half = (((x.arg(3) & kByte) << 8) | (nibbles & kByte)) & kLow16;
-    const uint32_t low = x.arg(1) & kLow16;
-    x.c->r[2] = low;
-    x.c->r[3] = half << 16;
-    x.ret(contextCall(x, fn::PublishCommand, kCommand49, kSelectorTen, x.arg(0), low | (half << 16)));
+    const uint32_t lowHalf = x.arg(1) & kLow16;
+    const uint32_t upperFields = ((x.arg(2) & kNibble) << 16) |
+                                 ((x.arg(4) & kNibble) << 20) |
+                                 ((x.arg(3) & kByte) << 24);
+    x.c->r[2] = lowHalf;
+    x.c->r[3] = upperFields;
+    x.ret(contextCall(x, fn::PublishCommand, kCommand49, kSelectorTen, x.arg(0), lowHalf | upperFields));
 }
 
 // clang-format off
