@@ -5,8 +5,8 @@
  * reproduces scratch registers the original leaves behind is isolated in a function
  * named `leave...Residue` and says which register holds what. */
 #include "callback_frame.h"
-#include "duel_data.h"
-#include "native_call.h"
+#include "packed_reference.h"
+#include "scratch_residue.h"
 
 namespace {
 using namespace duel_eng;
@@ -21,64 +21,24 @@ constexpr uint32_t AfterFindSourceKind = 0x09EF0B0C, AfterQueueUnlessPredicate =
 constexpr uint32_t AfterResolveOperand = 0x09EE75D0, AfterQueueCommand = 0x09EE7670;
 } // namespace return_site
 
-constexpr uint32_t kFieldSlotsInRecord = 0x30; /* first field slot inside a player record */
 constexpr uint32_t kFirstSourceKind = 18, kSourceKindCount = 3; /* kinds 18..20 */
 constexpr uint32_t kQueueSourceCode = 7;       /* "source" argument of QueueCommand36UnlessPredicate */
 constexpr uint32_t kStepResult = 0;            /* both steps always report 0 */
 
-/** Packed reference as the originals read it. */
-struct PackedReference {
-    uint16_t cardId;
-    uint16_t playerSlotKind; /* bit 0 player, bits 1..5 slot, bits 6..11 kind */
-    uint16_t valueAndFlags;  /* bit 2 flag, bits 6..14 nine-bit value */
-
-    uint32_t player() const { return playerSlotKind & 1; }
-    uint32_t slot() const { return (playerSlotKind >> 1) & 0x1F; }
-    uint32_t kind() const { return (playerSlotKind >> 6) & 0x3F; }
-    uint32_t nineBitValue() const { return (valueAndFlags >> 6) & 0x1FF; }
-    bool flagSet() const { return (valueAndFlags >> 2) & 1; }
-    /** player and slot packed the way the queued command carries them */
-    uint32_t playerAndSlot() const { return player() | (slot() << 8); }
-};
-static_assert(sizeof(PackedReference) == 6);
 constexpr uint32_t kReferenceHeaderByte = 2; /* offset of the player/slot byte */
 
 uint32_t guestWord(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t callNative(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
+
+// The command uses one byte per coordinate, unlike the packed reference.
+// Read the reference again after a callback, which may have changed it.
+uint32_t commandCoordinate(const PackedReference &ref) {
+    return ref.player() | (ref.slot() << 8);
 }
 
-/** The reference's field slot and the nine-bit value stored in it
- * (`bits 6..13 of the halfword at +2`, doubled, plus `bit 5 of the byte at +1`). */
-struct FieldSlotView {
-    uint32_t recordProduct; /* player * record stride */
-    uint32_t record;        /* address of the player's record */
-    uint32_t slotAddress;   /* address of the field slot */
-    uint32_t lowBit;
-    uint32_t nineBitValue;
-};
-FieldSlotView viewFieldSlot(SwapCtx &x, const PackedReference &ref) {
-    FieldSlotView view{};
-    view.recordProduct = ref.player() * kPlayerRecordStride;
-    view.record = x.moved(kDuelPlayerRecords, kModuleBase) + view.recordProduct;
-    view.slotAddress = view.record + kFieldSlotsInRecord + ref.slot() * kFieldCardSlotStride;
-    view.lowBit = (x.at<uint8_t>(view.slotAddress + 1) >> 5) & 1;
-    view.nineBitValue = (((x.at<uint16_t>(view.slotAddress + 2) >> 6) & 0xFF) << 1) + view.lowBit;
-    return view;
-}
-
-/* ---- residue: scratch registers the originals leave behind (kept for parity at call boundaries and exits) ---- */
-
-/** HI/LO keep the product `player * record stride` from locating the record. */
-void leaveRecordProductResidue(SwapCtx &x, const FieldSlotView &view) {
-    x.c->hi = 0;
-    x.c->lo = view.recordProduct;
-}
 /** After comparing the reference's value with the slot's: r3 = low bit of the slot value, r4 = reference value,
  * r5 = slot address without the +0x30 header, r6 = player, r7 = slot index. */
-void leaveSlotComparisonResidueA(SwapCtx &x, const PackedReference &ref, const FieldSlotView &view) {
-    leaveRecordProductResidue(x, view);
+void leaveSourceComparisonResidue(SwapCtx &x, const PackedReference &ref, const FieldSlotView &view) {
+    step::writeRecordProduct(x, ref.player());
     x.c->r[3] = view.lowBit;
     x.c->r[4] = ref.nineBitValue();
     x.c->r[5] = view.slotAddress - kFieldSlotsInRecord;
@@ -87,9 +47,9 @@ void leaveSlotComparisonResidueA(SwapCtx &x, const PackedReference &ref, const F
 }
 /** Same comparison in the other step: r2 = slot value, r3 = low bit, r5 = reference value, r6 = player record,
  * r7 = the player/slot byte, r16 = the reference address. */
-void leaveSlotComparisonResidueB(SwapCtx &x, const PackedReference &ref, const FieldSlotView &view,
+void leaveOperandComparisonResidue(SwapCtx &x, const PackedReference &ref, const FieldSlotView &view,
                                  uint32_t headerByte, uint32_t referenceAddress) {
-    leaveRecordProductResidue(x, view);
+    step::writeRecordProduct(x, ref.player());
     x.c->r[2] = view.nineBitValue;
     x.c->r[3] = view.lowBit;
     x.c->r[5] = ref.nineBitValue();
@@ -111,31 +71,39 @@ void queueCommandUnlessSourceLinked(SwapCtx &x) {
     x.c->r[18] = referenceAddress;
 
     x.c->r[3] = ref.flagSet();
-    if (ref.flagSet()) { x.ret(kStepResult); return; }
+    if (ref.flagSet()) {
+        x.ret(kStepResult);
+        return;
+    }
 
-    const FieldSlotView slot = viewFieldSlot(x, ref);
-    leaveSlotComparisonResidueA(x, ref, slot);
-    if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
+    const FieldSlotView slot = viewFieldSlot(x, ref.player(), ref.slot());
+    leaveSourceComparisonResidue(x, ref, slot);
+    if (ref.nineBitValue() != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
 
     const uint32_t kindOffset = ref.kind() - kFirstSourceKind;
     const bool kindInRange = kindOffset < kSourceKindCount;
     x.c->r[1] = kindInRange;
     x.c->r[2] = kindOffset;
-    if (!kindInRange || overridePlayer == ref.player()) { x.ret(kStepResult); return; }
+    if (!kindInRange || overridePlayer == ref.player()) {
+        x.ret(kStepResult);
+        return;
+    }
 
     x.c->r[4] = overridePlayer;
     x.c->r[5] = overrideZone;
-    if (callNative(x, fn::FindSourceKind, return_site::AfterFindSourceKind) != 0) { x.ret(kStepResult); return; }
+    if (step::callWithReturnSite(x, fn::FindSourceKind, return_site::AfterFindSourceKind) != 0) {
+        x.ret(kStepResult);
+        return;
+    }
 
-    x.c->r[2] = ref.playerAndSlot();
-    x.c->r[3] = ref.player();
-    x.c->r[4] = referenceAddress;
-    x.c->r[5] = overridePlayer;
-    x.c->r[6] = overrideZone;
-    x.c->r[7] = ref.playerAndSlot() & 0xFFFF;
-    x.c->r[8] = kQueueSourceCode;
-    x.c->r[9] = 0;
-    callNative(x, fn::QueueCommand36UnlessPredicate, return_site::AfterQueueUnlessPredicate);
+    const uint32_t coordinate = commandCoordinate(ref);
+    leaveResidue(x, {{v0, coordinate}, {v1, ref.player()}, {a0, referenceAddress},
+                     {a1, overridePlayer}, {a2, overrideZone}, {a3, coordinate},
+                     {t0, kQueueSourceCode}, {t1, 0}});
+    step::callWithReturnSite(x, fn::QueueCommand36UnlessPredicate, return_site::AfterQueueUnlessPredicate);
     x.ret(kStepResult);
 }
 
@@ -158,26 +126,26 @@ void resolveOperandAndQueueCommand(SwapCtx &x) {
     const PackedReference &ref = x.at<PackedReference>(referenceAddress);
     const uint32_t headerByte = x.at<uint8_t>(referenceAddress + kReferenceHeaderByte);
 
-    const FieldSlotView slot = viewFieldSlot(x, ref);
-    leaveSlotComparisonResidueB(x, ref, slot, headerByte, referenceAddress);
-    if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
+    const FieldSlotView slot = viewFieldSlot(x, ref.player(), ref.slot());
+    leaveOperandComparisonResidue(x, ref, slot, headerByte, referenceAddress);
+    if (ref.nineBitValue() != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
 
     const uint32_t operandAddress = x.c->r[29] + kOperandOutputOffset;
     x.c->r[5] = 0;
     x.c->r[6] = operandAddress;
-    if (callNative(x, fn::ResolveAndValidateFieldOperand, return_site::AfterResolveOperand) == 0) {
+    if (step::callWithReturnSite(x, fn::ResolveAndValidateFieldOperand, return_site::AfterResolveOperand) == 0) {
         x.ret(kStepResult);
         return;
     }
     const uint32_t operand = x.at<uint32_t>(operandAddress);
-    x.c->r[2] = ref.playerAndSlot();
-    x.c->r[3] = ref.player();
-    x.c->r[4] = operand & kByteMask;
-    x.c->r[5] = (operand >> 8) & kByteMask;
-    x.c->r[6] = ref.playerAndSlot() & 0xFFFF;
-    x.c->r[7] = (queueModeFor(ref.cardId) & kModeMask) | kQueuedFlag;
-    x.c->r[8] = 0;
-    callNative(x, fn::QueueCommand36, return_site::AfterQueueCommand);
+    const uint32_t coordinate = commandCoordinate(ref);
+    const uint32_t mode = (queueModeFor(ref.cardId) & kModeMask) | kQueuedFlag;
+    leaveResidue(x, {{v0, coordinate}, {v1, ref.player()}, {a0, operand & kByteMask},
+                     {a1, (operand >> 8) & kByteMask}, {a2, coordinate}, {a3, mode}, {t0, 0}});
+    step::callWithReturnSite(x, fn::QueueCommand36, return_site::AfterQueueCommand);
     x.ret(kStepResult);
 }
 

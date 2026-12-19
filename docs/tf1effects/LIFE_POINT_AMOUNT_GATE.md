@@ -14,9 +14,7 @@ What the query returns is not established from this function, so the replacement
 
 ## Readability and residue
 
-`lifePointAmountGate` states the behaviour; `judgeOpposingAmount` is the first check as a plain function. Code that only
-reproduces scratch registers (`leaveResidue(...)`, `leaveRecordProductResidue(...)`) is separate and uses MIPS register
-names (`at`, `v0`, `v1`, `a0..a3`); those registers are not claimed to be observable by any caller.
+`lifePointAmountGate` queries the opposing side first. `opposingAmountPasses` keeps the record reads in order. `step::writeRecordProduct` and `leaveResidue` reproduce the native arithmetic state at each exit.
 
 ## Reproduction and bounded evidence
 
@@ -32,3 +30,15 @@ ordering (negative, equal, one below/above, 1499/1500/1501), two module bases, 8
 controlled double entered at most twice, compared (registers, HI/LO, memory) at each boundary and at exit; all 88
 instruction offsets visited. The run was repeated with undefined-behavior trap instrumentation and a deliberately
 changed 1500 limit was detected.
+
+## Boundary examples
+
+With 3000 life points on the reference side and 4400 on the opposing side,
+an opposing amount of 1499 falls through to the second query. At 1500 it
+succeeds immediately because 4400 − 1500 leaves 2900. Raising the opponent
+to 4500 changes the result at 1500. Equality with the reference side's
+3000 is insufficient, so the second query runs.
+
+The fallback tests the newly queried amount against fresh life totals.
+It must reach the opponent's life while remaining below the player's own.
+The 1500 exception belongs only to the first query.

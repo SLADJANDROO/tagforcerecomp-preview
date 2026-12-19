@@ -102,10 +102,14 @@ void emptyFieldSlotTargetAllowed(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     const uint32_t player = x.arg(0), slot = x.arg(1);
     const uint32_t recordBase = step::playerRecordAddress(x, player);
-    const uint32_t cardBits = x.at<FieldCardSlot>(recordBase + kFieldSlotsInRecord + slot * kFieldCardSlotStride).cardIdAndFlags & kCardIdMask;
+    const uint32_t slotAddress = recordBase + kFieldSlotsInRecord + slot * kFieldCardSlotStride;
+    const uint32_t cardBits = x.at<FieldCardSlot>(slotAddress).cardIdAndFlags & kCardIdMask;
     step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, cardBits}, {v1, recordBase}, {a2, step::playerRecordOffset(player)}});
-    if (cardBits != 0) { x.ret(0); return; }
+    if (cardBits != 0) {
+        x.ret(0);
+        return;
+    }
     x.ret(step::callWithReturnSite(x, fn::IsDuelTargetAllowed, return_site::AfterTargetAllowed) != 0);
 }
 
@@ -129,7 +133,10 @@ void runStepWhenStateBitsMatch(SwapCtx &x) {
     const uint32_t highBit = (x.at<uint8_t>(state + kStateByteHigh) >> 6) & 1;
     const uint32_t expected = lowBit ^ highBit;
     leaveResidue(x, {{v0, expected}, {v1, lowBit}});
-    if (x.arg(0) != expected) { x.ret(0); return; }
+    if (x.arg(0) != expected) {
+        x.ret(0);
+        return;
+    }
     x.ret(step::callWithReturnSite(x, fn::RunWhenStateMatches, return_site::AfterStateMatchStep));
 }
 
@@ -144,13 +151,17 @@ void notifyOwnerWhenOtherSideActive(SwapCtx &x) {
     const uint32_t otherWord = x.at<uint32_t>(step::playerRecordAddress(x, other) + kRecordWord10Offset);
     step::writeRecordProduct(x, other);
     leaveResidue(x, {{a1, ownerByte}, {t0, owner}, {v0, otherWord}, {v1, otherProduct}});
-    if (otherWord != 0) {
-        const uint32_t ownerState = x.at<uint32_t>(x.moved(kPlayerStateTable, kModuleBase) + owner * 4);
-        leaveResidue(x, {{v0, ownerState}, {v1, owner * 4}});
-        if (ownerState == 0) {
-            leaveResidue(x, {{a0, owner}, {a1, kNotifyStepKind}, {a2, x.at<uint16_t>(referenceAddress)}, {a3, 0}});
-            step::callWithReturnSite(x, fn::NotifyPlayerStep, return_site::AfterNotifyStep);
-        }
+    if (otherWord == 0) {
+        x.ret(0);
+        return;
+    }
+
+    const uint32_t ownerState = x.at<uint32_t>(x.moved(kPlayerStateTable, kModuleBase) + owner * 4);
+    leaveResidue(x, {{v0, ownerState}, {v1, owner * 4}});
+    if (ownerState == 0) {
+        const uint32_t cardId = x.at<uint16_t>(referenceAddress);
+        leaveResidue(x, {{a0, owner}, {a1, kNotifyStepKind}, {a2, cardId}, {a3, 0}});
+        step::callWithReturnSite(x, fn::NotifyPlayerStep, return_site::AfterNotifyStep);
     }
     x.ret(0);
 }

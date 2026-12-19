@@ -40,7 +40,7 @@ void enqueue(SwapCtx &x, const Packet &p) {
     x.ret(contextCall(x, fn::EnqueuePacket, p.header, p.first, p.second, p.third));
 }
 uint32_t enqueueAndReturn(SwapCtx &x, const Packet &p, uint32_t returnSite) {
-    x.c->r[a0] = p.header; x.c->r[a1] = p.first; x.c->r[a2] = p.second; x.c->r[a3] = p.third;
+    leaveResidue(x, {{a0, p.header}, {a1, p.first}, {a2, p.second}, {a3, p.third}});
     return step::callWithReturnSite(x, fn::EnqueuePacket, returnSite);
 }
 
@@ -119,16 +119,28 @@ void enqueueCommand35(SwapCtx &x) {
  * special-state flag is set and the turn player's state word equals 2. */
 constexpr uint32_t kStateFlagWord = 0x09F7D47C, kTurnStateTable = 0x09F77888, kBiasWord = 0x09F781D0;
 constexpr uint32_t kTurnStateActive = 2, kBiasFieldShift = 15;
+// Bits 15..18 contain a signed four-bit value. Subtracting 16 for
+// negative encodings avoids relying on a right shift of a negative int.
+constexpr int32_t decodeBias(uint32_t word) {
+    const int32_t nibble = (word >> kBiasFieldShift) & 0xFu;
+    return nibble < 8 ? nibble : nibble - 16;
+}
+static_assert(decodeBias(7u << kBiasFieldShift) == 7);
+static_assert(decodeBias(8u << kBiasFieldShift) == -8);
+static_assert(decodeBias(15u << kBiasFieldShift) == -1);
+
+bool turnGrantsBonus(SwapCtx &x) {
+    if (x.at<uint32_t>(x.moved(kStateFlagWord, kModuleBase)) == 0)
+        return false;
+    const uint32_t turn = x.at<uint32_t>(x.moved(kDuelTurnPlayer, kModuleBase));
+    return x.at<uint32_t>(x.moved(kTurnStateTable, kModuleBase) + turn * 4) == kTurnStateActive;
+}
+
 void signedBiasIsPositive(SwapCtx &x) {
-    uint32_t turnStateMatches = x.at<uint32_t>(x.moved(kStateFlagWord, kModuleBase)) != 0;
-    if (turnStateMatches) {
-        const uint32_t turn = x.at<uint32_t>(x.moved(kDuelTurnPlayer, kModuleBase));
-        const uint32_t state = x.at<uint32_t>(x.moved(kTurnStateTable, kModuleBase) + turn * 4);
-        turnStateMatches = (state ^ kTurnStateActive) == 0;
-    }
-    const int32_t bias = static_cast<int32_t>(x.at<uint32_t>(x.moved(kBiasWord, kModuleBase)) << 13) >> 28;
-    leaveResidue(x, {{v1, turnStateMatches}});
-    x.ret(0 < bias + static_cast<int32_t>(turnStateMatches));
+    const bool bonus = turnGrantsBonus(x);
+    const int32_t bias = decodeBias(x.at<uint32_t>(x.moved(kBiasWord, kModuleBase)));
+    x.c->r[v1] = bonus;
+    x.ret(bias + static_cast<int32_t>(bonus) > 0);
 }
 
 // clang-format off

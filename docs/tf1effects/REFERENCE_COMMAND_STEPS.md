@@ -35,3 +35,11 @@ id), two module bases, 8,192 comparisons per root. The native callees are contro
 registers (including HI/LO) and memory are compared at each boundary and at exit; all instruction offsets of both
 roots are visited. The run was repeated with undefined-behavior trap instrumentation and a deliberately changed
 source code was detected at the call boundary.
+
+## Reading the command coordinate
+
+Both entries now use the same six-byte reference and field-slot decoder
+as the later slot commands in `packed_reference.h`. The reference encodes
+player 1 and slot 3 as 7 in its low six coordinate bits. Command 0x36
+instead consumes `0x0301`. Build that coordinate after the source lookup
+or operand resolution. The callback may have changed the reference.

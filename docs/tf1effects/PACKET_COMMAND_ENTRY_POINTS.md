@@ -36,3 +36,10 @@ HI/LO, memory) at the boundary and at exit; every instruction offset of every ro
 undefined-behavior trap instrumentation (2,048 per root); a deliberately changed constant was detected at the call
 boundary. Pointer-valued arguments are kept inside mapped, aligned guest memory. A Linux replay shows no regression;
 it does not reach these functions, and the Windows gate has not been run.
+
+## Signed bias boundaries
+
+The four bits at positions 15 through 18 encode values from −8 to 7.
+Encoding 15 means −1 and still fails the strict positive test with a
+bonus of one. Encoding zero succeeds only with the bonus. The state
+table is read only if the global flag is set.

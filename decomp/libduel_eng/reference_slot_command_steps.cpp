@@ -32,7 +32,6 @@ constexpr uint32_t kOverrideExpectedBase = 0x09F77DD8, kOverridePlayerBase = 0x0
 constexpr uint32_t kDeckStepWordTurnCount = 0x09F7D464;
 
 uint32_t guestWord(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t callNative(SwapCtx &x, uint32_t callee, uint32_t returnSite) { return step::callWithReturnSite(x, callee, returnSite); }
 uint32_t slotOffset(uint32_t slot) { return slot * kFieldCardSlotStride; }
 
 /** Queue command 3A with the reference's player, slot and the turn count (+1 when the turn player is the reference's).
@@ -44,13 +43,20 @@ void queueCommand3AForLiveReference(SwapCtx &x) {
     step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, slot.nineBitValue}, {v1, slot.lowBit}, {a0, ref.player()}, {a1, ref.slot()},
                      {a2, ref.nineBitValue()}, {a3, slot.recordProduct}, {t0, slotOffset(ref.slot())}});
-    if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
-    x.c->r[v0] = slotHalfword08(x, slot);
-    if (x.c->r[v0] == 0) { x.ret(kStepResult); return; }
+    if (ref.nineBitValue() != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
+    const uint16_t slotValue08 = slotHalfword08(x, slot);
+    x.c->r[v0] = slotValue08;
+    if (slotValue08 == 0) {
+        x.ret(kStepResult);
+        return;
+    }
     const uint32_t turnCount = guestWord(x, kDeckStepWordTurnCount) + 1;
     const uint32_t turnIsReferencePlayer = guestWord(x, kDuelTurnPlayer) == ref.player();
     leaveResidue(x, {{v0, turnIsReferencePlayer}, {v1, turnCount}, {a2, turnCount + turnIsReferencePlayer}});
-    callNative(x, fn::QueueCommand3A, return_site::Queue3AFromDeckStep);
+    step::callWithReturnSite(x, fn::QueueCommand3A, return_site::Queue3AFromDeckStep);
     x.ret(kStepResult);
 }
 
@@ -64,13 +70,21 @@ void queueCommand36ScaledAmount(SwapCtx &x) {
     step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, referenceAddress}, {v1, slot.nineBitValue}, {a0, ref.player()}, {a1, ref.slot()},
                      {a2, slot.lowBit}, {a3, ref.nineBitValue()}, {t0, slot.recordProduct}, {t1, slotOffset(ref.slot())}});
-    if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
-    x.c->r[v1] = slotHalfword08(x, slot);
-    if (x.c->r[v1] == 0) { x.ret(kStepResult); return; }
+    if (ref.nineBitValue() != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
+    const uint16_t slotValue08 = slotHalfword08(x, slot);
+    x.c->r[v1] = slotValue08;
+    if (slotValue08 == 0) {
+        x.ret(kStepResult);
+        return;
+    }
     const uint32_t amount = x.at<uint16_t>(referenceAddress + 8);
-    leaveResidue(x, {{v0, amount * kAmountScale}, {v1, amount * (kAmountScale / 20)}, {a2, ref.cardId},
-                     {a3, kQueueModeAmount}, {t0, (amount * kAmountScale) & 0xFFFF}});
-    callNative(x, fn::QueueCommand36, return_site::Queue36WithScaledAmount);
+    const uint32_t scaledAmount = amount * kAmountScale;
+    leaveResidue(x, {{v0, scaledAmount}, {v1, amount * (kAmountScale / 20)}, {a2, ref.cardId},
+                     {a3, kQueueModeAmount}, {t0, scaledAmount & 0xFFFF}});
+    step::callWithReturnSite(x, fn::QueueCommand36, return_site::Queue36WithScaledAmount);
     x.ret(kStepResult);
 }
 
@@ -85,13 +99,21 @@ void queueCommand36WithOwnerMode(SwapCtx &x) {
     step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, ref.player()}, {v1, slot.nineBitValue}, {a1, ref.slot()}, {a2, slot.lowBit},
                      {a3, ref.nineBitValue()}, {t0, slot.recordProduct}, {t1, slotOffset(ref.slot())}});
-    if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
-    x.c->r[v1] = slotHalfword08(x, slot);
-    if (x.c->r[v1] == 0) { x.ret(kStepResult); return; }
+    if (ref.nineBitValue() != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
+    const uint16_t slotValue08 = slotHalfword08(x, slot);
+    x.c->r[v1] = slotValue08;
+    if (slotValue08 == 0) {
+        x.ret(kStepResult);
+        return;
+    }
     const uint32_t turnPlayer = guestWord(x, kDuelTurnPlayer);
-    const uint32_t mode = ((((turnPlayer == ref.player()) + 1) & 0xFF) << kOwnerModeShift) | kQueueModeOwner;
+    const uint32_t ownerTag = turnPlayer == ref.player() ? 2u : 1u;
+    const uint32_t mode = (ownerTag << kOwnerModeShift) | kQueueModeOwner;
     leaveResidue(x, {{v0, mode}, {v1, turnPlayer}, {a0, ref.player()}, {a2, ref.cardId}, {a3, mode & 0xFFFF}, {t0, 0}});
-    callNative(x, fn::QueueCommand36, return_site::Queue36WithOwnerMode);
+    step::callWithReturnSite(x, fn::QueueCommand36, return_site::Queue36WithOwnerMode);
     x.ret(kStepResult);
 }
 
@@ -109,12 +131,19 @@ void queueCommand36ForOverrideB(SwapCtx &x) {
     leaveResidue(x, {{v0, slot.recordProduct}, {v1, slotOffset(zone)}, {a0, player}, {a1, zone}, {a2, referenceAddress},
                      {a3, slot.nineBitValue}, {t0, expected}, {t1, expectedAddress}, {t2, oppositeEntry},
                      {t3, slot.slotAddress - kFieldSlotsInRecord}});
-    if (expected != slot.nineBitValue) { x.ret(kStepResult); return; }
+    if (expected != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
     leaveResidue(x, {{a3, x.moved(kDuelPlayerRecords, kModuleBase) + kHalfword08Offset}});
-    x.c->r[v0] = slotHalfword08(x, slot);
-    if (x.c->r[v0] == 0) { x.ret(kStepResult); return; }
+    const uint16_t slotValue08 = slotHalfword08(x, slot);
+    x.c->r[v0] = slotValue08;
+    if (slotValue08 == 0) {
+        x.ret(kStepResult);
+        return;
+    }
     leaveResidue(x, {{a2, x.at<PackedReference>(referenceAddress).cardId}, {a3, kQueueModeOverride}, {t0, 0}});
-    callNative(x, fn::QueueCommand36, return_site::Queue36ForOverrideB);
+    step::callWithReturnSite(x, fn::QueueCommand36, return_site::Queue36ForOverrideB);
     x.ret(kStepResult);
 }
 
@@ -133,11 +162,17 @@ void resetStepForOverrideBlock(SwapCtx &x) {
     step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, slot.nineBitValue}, {v1, slot.lowBit}, {a1, player}, {a2, zone}, {a3, expected},
                      {t0, slot.slotAddress - kFieldSlotsInRecord}, {t1, slot.recordProduct}, {t2, slotOffset(zone)}});
-    if (expected != slot.nineBitValue) { x.ret(kStepResult); return; }
+    if (expected != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
     x.c->r[v0] = slotHalfword06(x, slot);
-    if (x.c->r[v0] != 0) { x.ret(kStepResult); return; }
+    if (x.c->r[v0] != 0) {
+        x.ret(kStepResult);
+        return;
+    }
     leaveResidue(x, {{a3, 0}, {t0, 1}});
-    callNative(x, fn::ResetReferenceStep, return_site::ResetForOverrideValue);
+    step::callWithReturnSite(x, fn::ResetReferenceStep, return_site::ResetForOverrideValue);
     x.ret(kStepResult);
 }
 
@@ -154,13 +189,23 @@ void resetStepForTrailingReference(SwapCtx &x) {
     step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, slotOffset(slotIndex)}, {v1, slot.nineBitValue}, {a1, player}, {a2, slotIndex}, {a3, slot.lowBit},
                      {t0, referenceValue}, {t1, slot.recordProduct}});
-    if (referenceValue != slot.nineBitValue) { x.ret(kStepResult); return; }
-    x.c->r[v1] = slotHalfword08(x, slot);
-    if (x.c->r[v1] == 0) { x.ret(kStepResult); return; }
+    if (referenceValue != slot.nineBitValue) {
+        x.ret(kStepResult);
+        return;
+    }
+    const uint16_t slotValue08 = slotHalfword08(x, slot);
+    x.c->r[v1] = slotValue08;
+    if (slotValue08 == 0) {
+        x.ret(kStepResult);
+        return;
+    }
     leaveResidue(x, {{v1, slot.record + kFieldSlotsInRecord + 6}, {v0, slotHalfword06(x, slot)}});
-    if (x.c->r[v0] != 0) { x.ret(kStepResult); return; }
+    if (x.c->r[v0] != 0) {
+        x.ret(kStepResult);
+        return;
+    }
     leaveResidue(x, {{a3, 0}, {t0, 0}});
-    callNative(x, fn::ResetReferenceStep, return_site::ResetForSecondForm);
+    step::callWithReturnSite(x, fn::ResetReferenceStep, return_site::ResetForSecondForm);
     x.ret(kStepResult);
 }
 
