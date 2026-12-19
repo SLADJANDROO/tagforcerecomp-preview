@@ -1,6 +1,7 @@
 /* Three EU small steps: a statistic difference, a flag-gated request result and a
  * packed command-49 publisher. See docs/tf1effects/CLOSING_SMALL_STEPS.md. */
 #include "callback_frame.h"
+#include "command49.h"
 #include "duel_data.h"
 #include "duel_step_access.h"
 
@@ -9,7 +10,6 @@ using namespace duel_eng;
 namespace fn {
 constexpr uint32_t CalculateFieldCardStatistics = offsetOf(0x09F56DA8);
 constexpr uint32_t RequestWithPointer = offsetOf(0x09F17138);
-constexpr uint32_t PublishCommand = offsetOf(0x09F62D88);
 } // namespace fn
 namespace site {
 constexpr uint32_t Statistics = 0x09E7E874, Request = 0x09F17908;
@@ -19,8 +19,6 @@ constexpr uint32_t kFrameBytes = 64, kSavedReturnInFrame = 12;
 constexpr uint32_t kOutputInFrame = 20;
 constexpr uint32_t kAttackInOutput = 0x14, kDefenseInOutput = 0x18;
 constexpr uint32_t kRequestAccepted = 2048;
-constexpr uint32_t kCommand49 = 49, kSelectorTen = 10;
-constexpr uint32_t kNibble = 0xF, kByte = 0xFF, kLow16 = 0xFFFF;
 
 /** Output of the field-statistics calculator: only the two statistics used here
  * are named; the rest of the buffer is left as the calculator wrote it. */
@@ -63,17 +61,9 @@ void requestAcceptedFlag(SwapCtx &x) {
     x.ret(requestResult != 0 ? kRequestAccepted : 0);
 }
 
-// Command 49, selector 10. The first payload word is argument 0.
-// The second word holds arg1[15:0], arg2[3:0], arg4[3:0], arg3[7:0]
-// from least to most significant. Keep both pieces visible to the publisher.
+// This entry takes the second nibble from argument 4 instead of fixing it to 1.
 void publishSelectorTenNibbles(SwapCtx &x) {
-    const uint32_t lowHalf = x.arg(1) & kLow16;
-    const uint32_t upperFields = ((x.arg(2) & kNibble) << 16) |
-                                 ((x.arg(4) & kNibble) << 20) |
-                                 ((x.arg(3) & kByte) << 24);
-    x.c->r[2] = lowHalf;
-    x.c->r[3] = upperFields;
-    x.ret(contextCall(x, fn::PublishCommand, kCommand49, kSelectorTen, x.arg(0), lowHalf | upperFields));
+    command49::publishSelector10(x, x.arg(4));
 }
 
 // clang-format off

@@ -2,10 +2,25 @@
 #include "effect_context.h"
 
 namespace duel_eng::entry_stub {
-// Only the second argument changes. contextCall also preserves arguments
-// 4 through 7, which may be live at the shared step's entry.
+// Copy all eight arguments before editing them. Inserting a mode can
+// otherwise overwrite an argument still needed later in the same call.
+struct Arguments {
+    uint32_t values[8];
+
+    explicit Arguments(const SwapCtx &x)
+        : values{x.arg(0), x.arg(1), x.arg(2), x.arg(3),
+                 x.arg(4), x.arg(5), x.arg(6), x.arg(7)} {}
+
+    void forwardTo(SwapCtx &x, uint32_t stepOffset) const {
+        x.ret(x.callLocal(stepOffset, values[0], values[1], values[2], values[3],
+                          values[4], values[5], values[6], values[7]));
+    }
+};
+
 template <uint32_t StepOffset, uint32_t RequestCode>
 void withSecondArgumentCode(SwapCtx &x) {
-    x.ret(contextCall(x, StepOffset, x.arg(0), RequestCode, x.arg(2), x.arg(3)));
+    Arguments args(x);
+    args.values[1] = RequestCode;
+    args.forwardTo(x, StepOffset);
 }
 } // namespace duel_eng::entry_stub

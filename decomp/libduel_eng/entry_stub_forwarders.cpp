@@ -21,12 +21,17 @@ constexpr uint32_t StepA508 = offsetOf(0x09EAA508);
 /** Argument 0 becomes the constant request code instead. */
 template <uint32_t Step, uint32_t Code>
 void withFirstArgumentCode(SwapCtx &x) {
-    x.ret(contextCall(x, Step, Code, x.arg(1), x.arg(2), x.arg(3)));
+    entry_stub::Arguments args(x);
+    args.values[0] = Code;
+    args.forwardTo(x, Step);
 }
 /** Argument 1 is the code and argument 2 a constant count. */
 template <uint32_t Step, uint32_t Code, uint32_t Count>
 void withCodeAndCount(SwapCtx &x) {
-    x.ret(contextCall(x, Step, x.arg(0), Code, Count, x.arg(3)));
+    entry_stub::Arguments args(x);
+    args.values[1] = Code;
+    args.values[2] = Count;
+    args.forwardTo(x, Step);
 }
 
 // clang-format off

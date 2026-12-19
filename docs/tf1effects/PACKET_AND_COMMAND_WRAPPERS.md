@@ -47,3 +47,20 @@ undefined-behavior trap instrumentation (1,024 per root). A deliberate change of
 
 The callees are controlled doubles. Effectful swaps declare no purity or regions. The official Windows session gate was
 not run; replay reach is reported on the pull request.
+
+## Comparing the two selector 10 entries
+
+Both publish command 49 with argument 0 unchanged as the first payload word.
+The second word differs only in the second nibble of its upper half.
+
+| Bits | 09EB1348 | 09EB1380 |
+| --- | --- | --- |
+| 31..24 | low byte of arg3 | low byte of arg3 |
+| 23..20 | 1 | low nibble of arg4 |
+| 19..16 | low nibble of arg2 | low nibble of arg2 |
+| 15..0 | low half of arg1 | low half of arg1 |
+
+For arg1 = `0x1234`, arg2 = `0xB`, arg3 = `0xCD` and arg4 = `0xA`, the words are
+`0xCD1B1234` and `0xCDAB1234` respectively. The publisher sees the low half in r2
+and the shifted upper half in r3. Selectors 6 and 9 expose those pieces in reverse order.
+See `command49.h` and [the second entry](CLOSING_SMALL_STEPS.md).

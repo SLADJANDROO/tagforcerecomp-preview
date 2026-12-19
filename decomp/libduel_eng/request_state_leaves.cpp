@@ -2,7 +2,7 @@
  * See docs/tf1effects/REQUEST_STATE_LEAVES.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -25,30 +25,50 @@ struct RequestRecord {
 static_assert(sizeof(RequestRecord) == 0x10);
 constexpr uint32_t kRequestRecord = 0x09F7D500;
 
-/** Block of duel request state; only some fields are touched here. */
+// These names describe reads and writes in this group. The gameplay
+// meaning of selector values and the units of the range remain unresolved.
 struct RequestState {
-    uint32_t unknown00;  // 09F7D4BC
-    uint32_t unknown04;  // 09F7D4C0
-    uint32_t unknown08;
-    uint32_t unknown0C;  // 09F7D4C8
-    uint32_t unknown10;  // 09F7D4CC
-    uint32_t unknown14;  // 09F7D4D0
-    uint32_t unknown18;
-    uint32_t unknown1C;  // 09F7D4D8
-    uint32_t unknown20;  // 09F7D4DC
-    uint32_t unknown24;  // 09F7D4E0
-    uint32_t unknown28;  // 09F7D4E4
-    uint32_t unknown2C;
-    uint32_t unknown30;
-    uint32_t unknown34;  // 09F7D4F0
+    uint32_t thirdCommitArgument;
+    uint32_t selector;
+    uint32_t reserved08;
+    uint32_t pendingFlag;
+    uint32_t clearedOnReset;
+    uint32_t stateCode;
+    uint32_t reserved18;
+    uint32_t localPlayerAtReset;
+    uint32_t rangeFirstArgument;
+    uint32_t rangeBase;
+    uint32_t rangeAdjustment;
+    uint32_t reserved2C[2];
+    uint32_t selectorNineArgument;
+
+    void reset(uint32_t newSelector, uint32_t extraArgument, uint32_t localPlayer) {
+        selector = newSelector;
+        selectorNineArgument = extraArgument;
+        clearedOnReset = 0;
+        pendingFlag = 0;
+        localPlayerAtReset = localPlayer;
+    }
+
+    void armStateThirteen() {
+        selector = 0;
+        pendingFlag = 1;
+        stateCode = 13;
+    }
+
+    uint32_t combinedRangeValue() const { return rangeBase + rangeAdjustment; }
 };
 static_assert(sizeof(RequestState) == 0x38);
+static_assert(offsetof(RequestState, selector) == 0x04);
+static_assert(offsetof(RequestState, pendingFlag) == 0x0C);
+static_assert(offsetof(RequestState, localPlayerAtReset) == 0x1C);
+static_assert(offsetof(RequestState, rangeFirstArgument) == 0x20);
+static_assert(offsetof(RequestState, selectorNineArgument) == 0x34);
 constexpr uint32_t kRequestState = 0x09F7D4BC;
-constexpr uint32_t kPhaseWord = 0x09F77884; // copied into the state by two resets
 
-constexpr uint32_t kSelectorWithSide = 9;
-constexpr uint32_t kFlagSet = 1, kStateThirteen = 13;
-constexpr uint32_t kRecordMatch = 11, kRecordMismatchResult = 2048;
+constexpr uint32_t kSelectorNine = 9;
+constexpr uint32_t kComparisonSelector = 11;
+constexpr uint32_t kComparisonResult = 2048;
 
 namespace site {
 constexpr uint32_t CommitA = 0x09E9D038, CommitB = 0x09E9D070;
@@ -68,62 +88,51 @@ void storeRequestRecord(SwapCtx &x) {
     r.selector = x.arg(1);
     r.halfword0 = static_cast<uint16_t>(x.arg(2));
     r.halfword1 = static_cast<uint16_t>(x.arg(3));
-    x.ret(contextCall(x, fn::ContinueRequest, x.arg(0), x.arg(1), x.arg(2), x.arg(3)));
+    x.ret(next_callbacks::call(x, fn::ContinueRequest));
 }
 
-/** Common tail of the two request resets: state words 2 and 3 cleared, and the
- * phase word copied to the last word. */
-void finishReset(SwapCtx &x) {
-    RequestState &s = state(x);
-    s.unknown10 = 0;
-    s.unknown0C = 0;
-    const uint32_t phase = x.at<uint32_t>(x.moved(kPhaseWord, kModuleBase));
-    s.unknown1C = phase;
+// Both reset entries snapshot the local player. Only the dedicated selector 9 entry keeps
+// the incoming argument in the extra field at +0x34.
+void resetRequest(SwapCtx &x, uint32_t selector, uint32_t extraArgument) {
+    const uint32_t localPlayer = x.at<uint32_t>(x.moved(kLocalPlayer, kModuleBase));
+    state(x).reset(selector, extraArgument, localPlayer);
     x.c->r[3] = upper(x, kRequestState);
-    x.c->r[4] = phase;
+    x.c->r[4] = localPlayer;
 }
-/** Reset with state word 0 = argument 0 and word 0x34 cleared. */
+
 void resetWithArgument(SwapCtx &x) {
-    RequestState &s = state(x);
-    x.c->r[3] = upper(x, kRequestState);
-    s.unknown04 = x.arg(0);
-    s.unknown34 = 0;
-    finishReset(x);
+    resetRequest(x, x.arg(0), 0);
 }
-/** Reset with state word 0 = 9 and word 0x34 = argument 0. */
+
 void resetWithSelectorNine(SwapCtx &x) {
-    RequestState &s = state(x);
-    x.c->r[5] = kSelectorWithSide;
-    s.unknown04 = kSelectorWithSide;
-    s.unknown34 = x.arg(0);
-    finishReset(x);
+    x.c->r[5] = kSelectorNine;
+    resetRequest(x, kSelectorNine, x.arg(0));
 }
-/** Clears word 0 and installs the flag and state 13, only when word 0 was set. */
+
 void armStateThirteen(SwapCtx &x) {
-    RequestState &s = state(x);
-    const uint32_t previous = s.unknown04;
-    x.c->r[3] = previous;
-    if (!previous)
+    auto &request = state(x);
+    if (request.selector == 0) {
+        x.c->r[3] = 0;
         return;
-    s.unknown04 = 0;
-    s.unknown0C = kFlagSet;
-    s.unknown14 = kStateThirteen;
-    x.c->r[4] = kStateThirteen;
+    }
+    request.armStateThirteen();
+    x.c->r[4] = request.stateCode;
     x.c->r[3] = upper(x, kRequestState);
 }
 
-/** (arg0 -> word 0x20, arg2 -> word 0), then the shared commit with (1, 1, 0);
- * returns 1. Two functions share the body and differ in the return site. */
+// Both callers store the same fields and report success regardless of the
+// native result. The callee observes a different return address for each.
 void commitRequestState(SwapCtx &x, uint32_t returnSite) {
     CallbackFrame<0> frame(x);
-    RequestState &s = state(x);
+    auto &request = state(x);
+    request.rangeFirstArgument = x.arg(0);
+    request.thirdCommitArgument = x.arg(2);
+
     x.c->r[2] = upper(x, kRequestState);
-    s.unknown20 = x.arg(0);
-    s.unknown00 = x.arg(2);
     x.c->r[4] = 1;
     x.c->r[5] = 1;
     x.c->r[6] = 0;
-    next_callbacks::callAt(x, fn::CommitRequestState, offsetOf(returnSite));
+    step::callWithReturnSite(x, fn::CommitRequestState, returnSite);
     x.ret(1);
 }
 
@@ -133,22 +142,23 @@ void commitRequestStateB(SwapCtx &x) { commitRequestState(x, site::CommitB); }
 /** Runs the shared flag update and returns zero. */
 void updateFlagsReturnZero(SwapCtx &x) {
     CallbackFrame<0> frame(x);
-    next_callbacks::callAt(x, fn::UpdateRequestFlags, offsetOf(site::UpdateFlags));
+    step::callWithReturnSite(x, fn::UpdateRequestFlags, site::UpdateFlags);
     x.ret(0);
 }
 
-/** Applies the range word pair: (word 0x20, word 0x24 + word 0x28) to the shared
- * step, then clears word 0x0C. */
+// The callback must see the pending flag before we clear it. Its return
+// value survives the cleanup, including when the range sum wraps around.
 void applyRequestRange(SwapCtx &x) {
     CallbackFrame<0> frame(x);
-    RequestState &s = state(x);
+    auto &request = state(x);
     x.c->r[2] = upper(x, kRequestState);
-    x.c->r[5] = s.unknown24 + s.unknown28;
-    x.c->r[3] = s.unknown28;
-    x.c->r[4] = s.unknown20;
-    next_callbacks::callAt(x, fn::ApplyRequestRange, offsetOf(site::ApplyRange));
+    x.c->r[3] = request.rangeAdjustment;
+    x.c->r[4] = request.rangeFirstArgument;
+    x.c->r[5] = request.combinedRangeValue();
+    step::callWithReturnSite(x, fn::ApplyRequestRange, site::ApplyRange);
+
     x.c->r[3] = upper(x, kRequestState);
-    s.unknown0C = 0;
+    request.pendingFlag = 0;
 }
 
 /** Returns 2048 when argument 0 differs from the record's first word and
@@ -156,7 +166,7 @@ void applyRequestRange(SwapCtx &x) {
 void recordMismatchAtEleven(SwapCtx &x) {
     const uint32_t first = record(x).argument;
     x.c->r[2] = first;
-    x.ret(x.arg(0) != first && x.arg(1) == kRecordMatch ? kRecordMismatchResult : 0);
+    x.ret(x.arg(0) != first && x.arg(1) == kComparisonSelector ? kComparisonResult : 0);
 }
 
 /** Returns 2048 when argument 0 equals bit 0 of byte 2 of the context object
@@ -165,7 +175,7 @@ void contextOwnerMatchAtEleven(SwapCtx &x) {
     const uint32_t object = x.at<uint32_t>(x.moved(kDuel47DCValuePointer, kModuleBase));
     const uint32_t owner = x.at<uint8_t>(object + 2) & 1;
     x.c->r[2] = owner;
-    x.ret(x.arg(0) == owner && x.arg(1) == kRecordMatch ? kRecordMismatchResult : 0);
+    x.ret(x.arg(0) == owner && x.arg(1) == kComparisonSelector ? kComparisonResult : 0);
 }
 
 // clang-format off

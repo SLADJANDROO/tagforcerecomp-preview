@@ -1,7 +1,7 @@
 /* EU one-to-five-instruction tail forwarders: each fixes or moves a few
  * argument registers and jumps to a shared native step.
  * See docs/tf1effects/TAIL_FORWARDERS.md. */
-#include "effect_context.h"
+#include "entry_stub_forwarders.h"
 
 namespace {
 using namespace duel_eng;
@@ -18,47 +18,60 @@ constexpr uint32_t ForwardB = offsetOf(0x09E73DAC);
 constexpr uint32_t ForwardC = offsetOf(0x09E715EC);
 } // namespace fn
 
-constexpr uint32_t kSelectorValue = 5119, kZero = 0, kAllBits = 0xFFFFFFFFu;
-constexpr uint32_t kDualMode = 11, kModeFourteen = 14;
-constexpr uint32_t kUnmappedGlobal = 0x09F7DA84; // address passed as argument 1; purpose not mapped
+constexpr uint32_t kUnmappedGlobal = 0x09F7DA84;
 
-/** Tail call with all eight argument registers, so r4..r11 are the callee's. */
-void tail(SwapCtx &x, uint32_t callee, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4,
-          uint32_t a5, uint32_t a6, uint32_t a7) {
-    x.ret(x.callLocal(callee, a0, a1, a2, a3, a4, a5, a6, a7));
-}
-/** Unchanged forward of all argument registers. */
-void forward(SwapCtx &x, uint32_t callee) {
-    tail(x, callee, x.arg(0), x.arg(1), x.arg(2), x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7));
-}
-/** Jump with argument 1 replaced by a constant. */
-void withArgument1(SwapCtx &x, uint32_t callee, uint32_t value) {
-    tail(x, callee, x.arg(0), value, x.arg(2), x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7));
-}
-/** Jump that inserts the constant 11 as argument 1 and shifts arguments 1..3
- * up by one register; r2 keeps the old argument 2. */
-void insertDualMode(SwapCtx &x, uint32_t callee) {
-    x.c->r[2] = x.arg(2);
-    tail(x, callee, x.arg(0), kDualMode, x.arg(1), x.arg(2), x.arg(3), x.arg(5), x.arg(6), x.arg(7));
+using entry_stub::Arguments;
+
+void forwardA(SwapCtx &x) { Arguments(x).forwardTo(x, fn::ForwardA); }
+void forwardB(SwapCtx &x) { Arguments(x).forwardTo(x, fn::ForwardB); }
+void forwardC(SwapCtx &x) { Arguments(x).forwardTo(x, fn::ForwardC); }
+
+void queryStepWithConstant(SwapCtx &x) {
+    Arguments args(x);
+    args.values[1] = 5119;
+    args.forwardTo(x, fn::QueryStepWithConstant);
 }
 
-void forwardA(SwapCtx &x) { forward(x, fn::ForwardA); }
-void queryStepWithConstant(SwapCtx &x) { withArgument1(x, fn::QueryStepWithConstant, kSelectorValue); }
-void zeroSelectorStep(SwapCtx &x) { withArgument1(x, fn::ZeroSelectorStep, kZero); }
-/** Argument 2 becomes all ones. */
+void zeroSelectorStep(SwapCtx &x) {
+    Arguments args(x);
+    args.values[1] = 0;
+    args.forwardTo(x, fn::ZeroSelectorStep);
+}
+
 void allBitsSelectorStep(SwapCtx &x) {
-    tail(x, fn::AllBitsSelectorStep, x.arg(0), x.arg(1), kAllBits, x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7));
+    Arguments args(x);
+    args.values[2] = 0xFFFFFFFFu;
+    args.forwardTo(x, fn::AllBitsSelectorStep);
 }
+
+// Insert mode 11 before the three original arguments at positions 1..3.
+// The original argument 4 is discarded. Arguments 5..7 pass through.
+void insertDualMode(SwapCtx &x, uint32_t stepOffset) {
+    Arguments args(x);
+    args.values[1] = 11;
+    args.values[2] = x.arg(1);
+    args.values[3] = x.arg(2);
+    args.values[4] = x.arg(3);
+    x.c->r[2] = x.arg(2); // Scratch value visible at callee entry.
+    args.forwardTo(x, stepOffset);
+}
+
 void dualArgumentStepA(SwapCtx &x) { insertDualMode(x, fn::DualArgumentStepA); }
 void dualArgumentStepB(SwapCtx &x) { insertDualMode(x, fn::DualArgumentStepB); }
-/** Arguments 3..5 become 14, 0, 0 (registers r7, r8, r9). */
+
 void modeFourteenStep(SwapCtx &x) {
-    tail(x, fn::ModeFourteenStep, x.arg(0), x.arg(1), x.arg(2), kModeFourteen, 0, 0, x.arg(6), x.arg(7));
+    Arguments args(x);
+    args.values[3] = 14;
+    args.values[4] = 0;
+    args.values[5] = 0;
+    args.forwardTo(x, fn::ModeFourteenStep);
 }
-/** Argument 1 becomes the address of an unmapped global of this module copy. */
-void globalAddressStep(SwapCtx &x) { withArgument1(x, fn::GlobalAddressStep, x.moved(kUnmappedGlobal, kModuleBase)); }
-void forwardB(SwapCtx &x) { forward(x, fn::ForwardB); }
-void forwardC(SwapCtx &x) { forward(x, fn::ForwardC); }
+
+void globalAddressStep(SwapCtx &x) {
+    Arguments args(x);
+    args.values[1] = x.moved(kUnmappedGlobal, kModuleBase);
+    args.forwardTo(x, fn::GlobalAddressStep);
+}
 
 // clang-format off
 SwapReg rA({"libduel_eng.ForwardToStep5A224","libduel_eng",offsetOf(0x09E7E5C0),forwardA});

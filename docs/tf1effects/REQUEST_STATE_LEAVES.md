@@ -2,15 +2,28 @@
 
 Complete primary functions from the exact-ID inventory: the request-record recorder (`09E99404`), two resets, an arming
 step, two identical-body commit steps, a flag-update caller, a range step and two small predicates. They touch the global
-request record at `09F7D500` and a block of duel request state starting at `09F7D4BC`; both are typed here with `unknown`
-field names because their purpose is not established. Base is `09E6B800`; plain `libduel_eng` swaps relocate calls and data
+request record at `09F7D500` and a block of duel request state starting at `09F7D4BC`. Field names describe the observed
+operations. The gameplay meaning of the selector and the units of the range remain unresolved. Base is `09E6B800`; plain `libduel_eng` swaps relocate calls and data
 for every module copy.
+
+## Reading the state changes
+
+The two reset entries differ even if both select 9. Passing 9 to the ordinary reset clears
+`+0x34`. The dedicated reset selects 9 and saves its argument at `+0x34`. Both copy
+`kLocalPlayer` from `duel_data.h` into `+0x1C`. The copy records the player at reset time.
+
+A nonzero selector allows the arming step to consume it and set the pending flag at
+`+0x0C`. The range step passes `+0x20` and the unsigned 32-bit sum of `+0x24` and
+`+0x28` to the callback. It clears the flag after the callback returns. These observations
+describe individual entry points and do not establish a mandatory call order.
+
+## EU entry points
 
 | EU root | Offset | Bytes | Replacement | Behaviour |
 | --- | --- | --- | --- | --- |
 | 09E99404 | 2DC04 | 36 | StoreRequestRecord | stores (arg0, arg1, low16(arg2), low16(arg3)) in the request record and jumps to the next native step |
-| 09E9C6C8 | 30EC8 | 52 | ResetRequestStateWithArgument | state word 04 = arg0; words 34, 10, 0C cleared; word 1C = the phase word at `09F77884` |
-| 09E9C734 | 30F34 | 56 | ResetRequestStateForSelectorNine | state word 04 = 9; word 34 = arg0; words 10, 0C cleared; word 1C = phase word |
+| 09E9C6C8 | 30EC8 | 52 | ResetRequestStateWithArgument | state word 04 = arg0; words 34, 10, 0C cleared; word 1C = the local player at `09F77884` |
+| 09E9C734 | 30F34 | 56 | ResetRequestStateForSelectorNine | state word 04 = 9; word 34 = arg0; words 10, 0C cleared; word 1C = local player |
 | 09E9CDC0 | 315C0 | 56 | ArmRequestStateThirteen | when word 04 is nonzero: clear it, set word 0C = 1 and word 14 = 13 |
 | 09E9D010 | 31810 | 56 | CommitRequestStateA | word 20 = arg0, word 00 = arg2, then the shared commit with (1, 1, 0); returns 1 |
 | 09E9D048 | 31848 | 56 | CommitRequestStateB | identical body at a second address |

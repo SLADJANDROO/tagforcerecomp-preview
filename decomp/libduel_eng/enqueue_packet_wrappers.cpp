@@ -1,6 +1,6 @@
 /* EU wrappers that pack a command header and up to three halfwords and jump to
  * the native action-packet queue. See docs/tf1effects/PACKET_AND_COMMAND_WRAPPERS.md. */
-#include "effect_context.h"
+#include "next_callbacks.h"
 
 namespace {
 using namespace duel_eng;
@@ -11,65 +11,65 @@ constexpr uint32_t EnqueuePacket = offsetOf(0x09F38F00);
 constexpr uint32_t PacketEndpoint = offsetOf(0x09F38FD8);
 } // namespace fn
 
-// Command numbers are protocol values; no gameplay meaning is attached.
-enum class Command : uint16_t {
-    Protocol29 = 0x29,
-    Protocol2F = 0x2F,
-    Protocol33 = 0x33,
-    Protocol3A = 0x3A,
-    Protocol3F = 0x3F,
+// A native action packet consists of four 16-bit words. Width conversion
+// happens here, before the queue receives the words in separate registers.
+struct ActionPacket {
+    uint16_t header;
+    uint16_t first;
+    uint16_t second;
+    uint16_t third;
 };
-constexpr uint32_t kOwnerFlag = 0x8000, kHalfMask = 0xFFFF;
 
-/** Header from the full owner word: any nonzero value sets bit 15. The wrapper
- * also leaves the unmasked header in r2. */
-uint32_t header(SwapCtx &x, Command command, uint32_t owner) {
-    const uint32_t word = static_cast<uint32_t>(command) | (owner ? kOwnerFlag : 0);
-    x.c->r[2] = word;
-    return word;
-}
-/** Tail call: the queue's result and registers are the wrapper's own. */
-void tailEnqueue(SwapCtx &x, uint32_t command, uint32_t h1, uint32_t h2, uint32_t h3) {
-    x.ret(contextCall(x, fn::EnqueuePacket, command & kHalfMask, h1, h2, h3));
+constexpr uint16_t lowHalf(uint32_t value) {
+    return static_cast<uint16_t>(value);
 }
 
-/** Command 0x2F: halfword 1 = argument 1, constants 1 and 0 after it. */
+constexpr uint16_t ownedHeader(uint16_t command, uint32_t owner) {
+    // All nonzero words select the owner flag, even when bit zero is clear.
+    return command | (owner != 0 ? 0x8000 : 0);
+}
+
+void enqueue(SwapCtx &x, ActionPacket packet, uint32_t scratchResult) {
+    x.c->r[2] = scratchResult;
+    x.ret(contextCall(x, fn::EnqueuePacket, packet.header, packet.first, packet.second, packet.third));
+}
+
 void enqueueCommand2F(SwapCtx &x) {
-    tailEnqueue(x, header(x, Command::Protocol2F, x.arg(0)), x.arg(1) & kHalfMask, 1, 0);
+    const auto header = ownedHeader(0x2F, x.arg(0));
+    enqueue(x, {header, lowHalf(x.arg(1)), 1, 0}, header);
 }
-/** Command 0x33: constant 13, then argument 2 and argument 1 as halfwords. */
+
 void enqueueCommand33(SwapCtx &x) {
-    const uint32_t h = header(x, Command::Protocol33, x.arg(0));
-    tailEnqueue(x, h, 13, x.arg(2) & kHalfMask, x.arg(1) & kHalfMask);
+    const auto header = ownedHeader(0x33, x.arg(0));
+    enqueue(x, {header, 13, lowHalf(x.arg(2)), lowHalf(x.arg(1))}, header);
 }
-/** Command 0x29 with argument 1 only; two entry points share this body. */
+
+// The two 0x29 entry points share this layout.
 void enqueueCommand29(SwapCtx &x) {
-    tailEnqueue(x, header(x, Command::Protocol29, x.arg(0)), x.arg(1) & kHalfMask, 0, 0);
+    const auto header = ownedHeader(0x29, x.arg(0));
+    enqueue(x, {header, lowHalf(x.arg(1)), 0, 0}, header);
 }
-/** Command 0x3A: argument 1 low byte with bit 8 set, then the low and high
- * halves of argument 2; r2 keeps the low half of argument 2. */
+
 void enqueueCommand3A(SwapCtx &x) {
-    const uint32_t h = header(x, Command::Protocol3A, x.arg(0));
-    const uint32_t low = x.arg(2) & kHalfMask, high = (x.arg(2) >> 16) & kHalfMask;
-    x.c->r[2] = low;
-    tailEnqueue(x, h, (x.arg(1) & 0xFF) | 0x100, low, high);
+    const auto header = ownedHeader(0x3A, x.arg(0));
+    const auto taggedByte = lowHalf(0x100u | (x.arg(1) & 0xFFu));
+    const uint32_t payload = x.arg(2);
+    enqueue(x, {header, taggedByte, lowHalf(payload), lowHalf(payload >> 16)}, lowHalf(payload));
 }
-/** Command 0x3F: a halfword built from a ten-bit value of argument 1 and the
- * low bit of argument 0, then a second halfword from the same bit. r2 keeps the
- * second halfword's unmasked value and r3 the shifted ten-bit field. */
+
+// 0x3F carries the owner in both payload words. Its header stays unflagged.
 void enqueueCommand3F(SwapCtx &x) {
-    const uint32_t bit = x.arg(0) & 1, field = (x.arg(1) & 0x3FF) << 6;
-    x.c->r[3] = field;
-    x.c->r[2] = bit | 0x5C;
-    tailEnqueue(x, 0x3F, (field | bit | 0x1E) & kHalfMask, (bit | 0x5C) & kHalfMask, 0);
+    const uint32_t ownerBit = x.arg(0) & 1u;
+    const uint32_t shiftedValue = (x.arg(1) & 0x3FFu) << 6;
+    const auto first = lowHalf(shiftedValue | 0x1Eu | ownerBit);
+    const auto second = lowHalf(0x5Cu | ownerBit);
+    x.c->r[3] = shiftedValue;
+    enqueue(x, {0x3F, first, second, 0}, second);
 }
-/** Unchanged forwards: arguments and registers are the queue's own. */
-void forwardToEnqueue(SwapCtx &x) {
-    x.ret(x.callLocal(fn::EnqueuePacket, x.arg(0), x.arg(1), x.arg(2), x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7)));
-}
-void forwardToEndpoint(SwapCtx &x) {
-    x.ret(x.callLocal(fn::PacketEndpoint, x.arg(0), x.arg(1), x.arg(2), x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7)));
-}
+
+// Raw entry points bypass packet encoding and preserve full-width arguments.
+void forwardToEnqueue(SwapCtx &x) { x.ret(next_callbacks::call(x, fn::EnqueuePacket)); }
+void forwardToEndpoint(SwapCtx &x) { x.ret(next_callbacks::call(x, fn::PacketEndpoint)); }
 
 // clang-format off
 SwapReg r2F({"libduel_eng.EnqueueCommand2F","libduel_eng",offsetOf(0x09F28A68),enqueueCommand2F});

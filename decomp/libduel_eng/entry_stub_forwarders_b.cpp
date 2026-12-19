@@ -16,7 +16,10 @@ constexpr uint32_t StepB830 = offsetOf(0x09EAB830);
 template <uint32_t Step, uint32_t Code>
 void withInvertedFirstArgument(SwapCtx &x) {
     x.c->r[2] = 1;
-    x.ret(contextCall(x, Step, 1u - x.arg(0), Code, x.arg(2), x.arg(3)));
+    entry_stub::Arguments args(x);
+    args.values[0] = 1u - x.arg(0);
+    args.values[1] = Code;
+    args.forwardTo(x, Step);
 }
 
 // clang-format off
