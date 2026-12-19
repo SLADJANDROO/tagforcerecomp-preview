@@ -21,10 +21,4 @@ struct RegisterValue {
 inline void leaveResidue(SwapCtx &x, std::initializer_list<RegisterValue> values) {
     for (const RegisterValue &entry : values) x.c->r[entry.reg] = entry.value;
 }
-/** HI/LO keep the product of the multiplication that located a player record. */
-inline void leaveProductResidue(SwapCtx &x, uint32_t product) {
-    x.c->hi = 0;
-    x.c->lo = product;
-}
-
 } // namespace duel_eng

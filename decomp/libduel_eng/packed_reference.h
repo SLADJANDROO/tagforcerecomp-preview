@@ -3,7 +3,8 @@
  * must still hold, so a stale reference can be told from a live one. */
 #pragma once
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
+#include "slot_value.h"
 
 namespace duel_eng {
 
@@ -34,11 +35,12 @@ struct FieldSlotView {
 };
 inline FieldSlotView viewFieldSlot(SwapCtx &x, uint32_t player, uint32_t slot) {
     FieldSlotView view{};
-    view.recordProduct = (player & 1) * kPlayerRecordStride;
-    view.record = x.moved(kDuelPlayerRecords, kModuleBase) + view.recordProduct;
+    view.recordProduct = step::playerRecordOffset(player);
+    view.record = step::playerRecordAddress(x, player);
     view.slotAddress = view.record + kFieldSlotsInRecord + slot * kFieldCardSlotStride;
-    view.lowBit = (x.at<uint8_t>(view.slotAddress + 1) >> 5) & 1;
-    view.nineBitValue = (((x.at<uint16_t>(view.slotAddress + 2) >> 6) & 0xFF) << 1) + view.lowBit;
+    const SlotValueParts parts = readSlotValueParts(x, view.slotAddress);
+    view.lowBit = parts.lowBit;
+    view.nineBitValue = parts.combined();
     return view;
 }
 /** Halfword at +8 of a field slot; the command steps only act when it is nonzero. */

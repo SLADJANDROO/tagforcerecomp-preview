@@ -3,8 +3,8 @@
 Six 208–236 byte EU `libduel_eng` steps that act only while the field slot a reference names still holds the
 value the reference carries, then queue a command through an already-swapped callee. Base is `09E6B800`; player
 records start at `09F79CEC` (stride `0xFAC`), field slots at record `+0x30` (stride 20). The shared decoding
-(`PackedReference`, `FieldSlotView`) lives in the new `packed_reference.h`, and the scratch-register helpers
-(`leaveResidue`, MIPS register names) in `scratch_residue.h`.
+(`PackedReference`, `FieldSlotView`) lives in the new `packed_reference.h`, built on the existing `slot_value.h` and
+`duel_step_access.h` helpers; the scratch-register helper (`leaveResidue`, MIPS register names) is in `scratch_residue.h`.
 
 Packed reference (6 bytes): card id; halfword with bit 0 player, bits 1..5 slot, bits 6..11 kind; halfword with bit 2
 a flag and bits 6..14 a nine-bit value. The slot's nine-bit value is

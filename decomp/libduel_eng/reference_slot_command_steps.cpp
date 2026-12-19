@@ -32,10 +32,7 @@ constexpr uint32_t kOverrideExpectedBase = 0x09F77DD8, kOverridePlayerBase = 0x0
 constexpr uint32_t kDeckStepWordTurnCount = 0x09F7D464;
 
 uint32_t guestWord(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t callNative(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
-}
+uint32_t callNative(SwapCtx &x, uint32_t callee, uint32_t returnSite) { return step::callWithReturnSite(x, callee, returnSite); }
 uint32_t slotOffset(uint32_t slot) { return slot * kFieldCardSlotStride; }
 
 /** Queue command 3A with the reference's player, slot and the turn count (+1 when the turn player is the reference's).
@@ -44,7 +41,7 @@ void queueCommand3AForLiveReference(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     const PackedReference &ref = x.at<PackedReference>(x.arg(0));
     const FieldSlotView slot = viewFieldSlot(x, ref.player(), ref.slot());
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, slot.nineBitValue}, {v1, slot.lowBit}, {a0, ref.player()}, {a1, ref.slot()},
                      {a2, ref.nineBitValue()}, {a3, slot.recordProduct}, {t0, slotOffset(ref.slot())}});
     if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
@@ -64,7 +61,7 @@ void queueCommand36ScaledAmount(SwapCtx &x) {
     const uint32_t referenceAddress = x.arg(0);
     const PackedReference &ref = x.at<PackedReference>(referenceAddress);
     const FieldSlotView slot = viewFieldSlot(x, ref.player(), ref.slot());
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, referenceAddress}, {v1, slot.nineBitValue}, {a0, ref.player()}, {a1, ref.slot()},
                      {a2, slot.lowBit}, {a3, ref.nineBitValue()}, {t0, slot.recordProduct}, {t1, slotOffset(ref.slot())}});
     if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
@@ -85,7 +82,7 @@ void queueCommand36WithOwnerMode(SwapCtx &x) {
     const uint32_t referenceAddress = x.arg(0);
     const PackedReference &ref = x.at<PackedReference>(referenceAddress);
     const FieldSlotView slot = viewFieldSlot(x, ref.player(), ref.slot());
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, ref.player());
     leaveResidue(x, {{v0, ref.player()}, {v1, slot.nineBitValue}, {a1, ref.slot()}, {a2, slot.lowBit},
                      {a3, ref.nineBitValue()}, {t0, slot.recordProduct}, {t1, slotOffset(ref.slot())}});
     if (ref.nineBitValue() != slot.nineBitValue) { x.ret(kStepResult); return; }
@@ -108,7 +105,7 @@ void queueCommand36ForOverrideB(SwapCtx &x) {
     const uint32_t oppositeEntry = 1 - guestWord(x, kTargetOverridePlayerA);
     const uint32_t expectedAddress = x.moved(kOverrideExpectedBase, kModuleBase);
     const uint32_t expected = x.at<uint32_t>(expectedAddress + oppositeEntry * kOverrideWordsStride);
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, slot.recordProduct}, {v1, slotOffset(zone)}, {a0, player}, {a1, zone}, {a2, referenceAddress},
                      {a3, slot.nineBitValue}, {t0, expected}, {t1, expectedAddress}, {t2, oppositeEntry},
                      {t3, slot.slotAddress - kFieldSlotsInRecord}});
@@ -133,7 +130,7 @@ void resetStepForOverrideBlock(SwapCtx &x) {
     const uint32_t zone = guestWord(x, kOverrideZoneBase + blockOffset);
     const uint32_t expected = guestWord(x, kOverrideExpectedBase + blockOffset);
     const FieldSlotView slot = viewFieldSlot(x, player, zone);
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, slot.nineBitValue}, {v1, slot.lowBit}, {a1, player}, {a2, zone}, {a3, expected},
                      {t0, slot.slotAddress - kFieldSlotsInRecord}, {t1, slot.recordProduct}, {t2, slotOffset(zone)}});
     if (expected != slot.nineBitValue) { x.ret(kStepResult); return; }
@@ -154,7 +151,7 @@ void resetStepForTrailingReference(SwapCtx &x) {
     const uint32_t player = (byte21 >> 1) & 1, slotIndex = (byte21 >> 2) & 0xF;
     const uint32_t referenceValue = x.at<uint16_t>(recordAddress + 20) & 0x1FF;
     const FieldSlotView slot = viewFieldSlot(x, player, slotIndex);
-    leaveProductResidue(x, slot.recordProduct);
+    step::writeRecordProduct(x, player);
     leaveResidue(x, {{v0, slotOffset(slotIndex)}, {v1, slot.nineBitValue}, {a1, player}, {a2, slotIndex}, {a3, slot.lowBit},
                      {t0, referenceValue}, {t1, slot.recordProduct}});
     if (referenceValue != slot.nineBitValue) { x.ret(kStepResult); return; }
