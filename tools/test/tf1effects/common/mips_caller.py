@@ -268,8 +268,12 @@ class CallerOracle:
         )
         assert expected[2] == actual[2], (hex(base), index, "memory regions")
 
-    def require_coverage(self):
-        """Report every supplied body, including exact missing dependency offsets."""
+    def require_coverage(self, unreachable=()):
+        """Report every supplied body, including exact missing dependency offsets.
+
+        ``unreachable`` lists root offsets the caller has shown to be statically
+        unreachable (no branch targets them and the preceding instruction ends the
+        flow); they are printed and tolerated, anything else missing still fails."""
         for off, size in [self.root, *self.native.items()]:
             visited = self.visited[off]
             missing = set(range(0, size, 4)) - visited
@@ -285,4 +289,4 @@ class CallerOracle:
             # Native dependencies may deliberately have out-of-domain branches;
             # report them without implying complete semantic coverage.
             if off == self.root[0]:
-                assert not missing
+                assert missing <= set(unreachable), sorted(missing - set(unreachable))
