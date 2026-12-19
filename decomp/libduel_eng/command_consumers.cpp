@@ -23,11 +23,14 @@ bool countedCommand(uint32_t command) {
     default: return false;
     }
 }
+
 void swap_UpdateDeferredCommandAccounting(SwapCtx &x) {
     if (!countedCommand(x.arg(0))) return;
     auto &flags = x.at<uint32_t>(x.addr(kProtocolFlags));
     const uint32_t count = (flags & kAccountingMask) >> kAccountingShift;
-    const uint32_t next = (count + (x.arg(1) ? 1u : 15u)) & 15u;
+    // The four-bit counter wraps in both directions.
+    const bool adding = x.arg(1) != 0;
+    const uint32_t next = (adding ? count + 1u : count - 1u) & 0xFu;
     flags = (flags & ~kAccountingMask) | (next << kAccountingShift);
     x.c->r[4] = flags; // native incidental a0; r2 remains unchanged
 }
@@ -75,7 +78,9 @@ void swap_ConsumeDeckShuffleCommand(SwapCtx &x) {
         }
         contextCall(x, kHostCall, 19, player, 0, 0);
         ++stage;
-    } else if (stage == 1) {
+        return;
+    }
+    if (stage == 1) {
         if (contextCall(x, kHostBusy, 19, high, low, x.arg(3))) return;
         x.at<uint32_t>(x.addr(kSeed)) = low | (high << 16);
         x.ret((x.addr(kSeed) + 0x8000u) & 0xFFFF0000u);

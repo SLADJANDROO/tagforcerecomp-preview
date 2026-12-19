@@ -13,6 +13,7 @@ template<uint32_t Command> void seedPacket(SwapCtx &x) {
 template<uint32_t Command> void scalarPacket(SwapCtx &x) {
     enqueue(x, Command, uint16_t(x.arg(0)), 0, 0, x.c->r[2]);
 }
+
 void swap_Queue51(SwapCtx &x) {
     const uint32_t command = commandFor(0x51, x.arg(0));
     enqueue(x, command, uint16_t(x.arg(1)), 0, 0, command);
@@ -23,19 +24,25 @@ void swap_Queue36(SwapCtx &x) {
     const uint32_t command = commandFor(0x36, x.arg(0)), pair = pairBytes(x.arg(1), x.arg(3));
     enqueue(x, command, pair, x.arg(2), x.arg(4), pair);
 }
+
 void swap_Queue36PackedCoordinate(SwapCtx &x) {
-    const uint32_t command = commandFor(0x36, x.arg(0)&1u);
-    const uint32_t pair = pairBytes(x.arg(0)>>1, x.arg(2)), marked = uint16_t(x.arg(1)) | 0x8000u;
-    enqueue(x, command, pair, marked, x.arg(3), marked);
+    const uint32_t coordinate = x.arg(0);
+    const uint32_t owner = coordinate & 1u;
+    const uint32_t packedSlot = pairBytes(coordinate >> 1, x.arg(2));
+    const uint32_t markedValue = static_cast<uint16_t>(x.arg(1)) | 0x8000u;
+    enqueue(x, commandFor(0x36, owner), packedSlot, markedValue, x.arg(3), markedValue);
 }
+
 void swap_Queue38(SwapCtx &x) {
     const uint32_t command = commandFor(0x38, x.arg(0)), pair = pairBytes(x.arg(1), x.arg(2));
     enqueue(x, command, pair, x.arg(3), x.arg(4), pair);
 }
+
 void swap_Queue29(SwapCtx &x) {
     const uint32_t command = commandFor(0x29, x.arg(0));
     enqueue(x, command, uint16_t(x.arg(1)), uint16_t(x.arg(2)), 0, command);
 }
+
 void swap_Queue3A(SwapCtx &x) {
     const uint32_t command = commandFor(0x3A, x.arg(0)), value = x.arg(2);
     enqueue(x, command, x.arg(1)&255u, uint16_t(value), value>>16, uint16_t(value));

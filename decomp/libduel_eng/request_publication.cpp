@@ -39,9 +39,11 @@ void swap_InitializeNativeCandidateSelection(SwapCtx &x) {
         contextCall(x, kHostCall, 50, owner, kind, 0);
     } else if (mode == 6 || mode == 74) {
         contextCall(x, 0x5A18, owner, first, second, x.arg(3));
-    } else if ((mode >= 7 && mode < 39) || (mode >= 40 && mode < 73)) {
+    } else if ((mode >= 7 && mode <= 38) || (mode >= 40 && mode <= 72)) {
+        // Modes 39 and 73 intentionally stop after candidate initialization.
+        const uint32_t selector = mode <= 38 ? 0x5AB0 : 0x5B6C;
         const uint32_t state = contextCall(x, kReadSelectionState, 1, x.arg(1), x.arg(2), x.arg(3));
-        contextCall(x, mode < 39 ? 0x5AB0 : 0x5B6C, owner, first, second, state);
+        contextCall(x, selector, owner, first, second, state);
     } else if (mode >= 75) {
         contextCall(x, 0x5C68, owner, first, x.arg(2), x.arg(3));
     }
@@ -84,10 +86,11 @@ void swap_PublishNativeNotification(SwapCtx &x) {
     if (x.at<uint32_t>(x.addr(kBlock))) return;
     auto &count = x.at<uint32_t>(x.addr(kPending));
     if (x.at<uint32_t>(x.addr(kDepth))) {
-        const uint32_t next = count+1;
+        // A full batch replaces its last entry. Preserve unsigned wrap.
+        const uint32_t next = count + 1u;
         count = next <= kNotificationCapacity ? next : kNotificationCapacity;
-        x.at<uint8_t>(x.addr(kCodes)-1u+count) = uint8_t(code);
-        x.at<uint32_t>(x.addr(kPayloads)-4u+4u*count) = payload;
+        x.at<uint8_t>(x.addr(kCodes) + (count - 1u)) = uint8_t(code);
+        x.at<uint32_t>(x.addr(kPayloads) + 4u * (count - 1u)) = payload;
     } else {
         count = 1;
         x.at<uint8_t>(x.addr(kCodes)) = uint8_t(code);

@@ -32,13 +32,17 @@ template<Boundary Kind> void batchBoundary(SwapCtx &x) {
         --depth; // an unmatched close wraps, just as in the original
         return;
     }
-    if (depth++ == 0) {
-        if (Kind == Boundary::Open) {
-            x.at<uint32_t>(x.addr(kPending)) = 0;
-            x.at<uint32_t>(x.addr(kScheduler)) = 0;
-        }
-        ++x.at<uint32_t>(x.addr(kEpoch));
+    const bool startsBatch = depth == 0;
+    ++depth;
+    if (!startsBatch)
+        return;
+
+    // NestedOpen starts an epoch at depth zero but preserves pending work.
+    if (Kind == Boundary::Open) {
+        x.at<uint32_t>(x.addr(kPending)) = 0;
+        x.at<uint32_t>(x.addr(kScheduler)) = 0;
     }
+    ++x.at<uint32_t>(x.addr(kEpoch));
 }
 SwapReg reg_OpenNativeNotificationBatch({"libduel_eng.OpenNativeNotificationBatch", MODULE,
     0xC08C4, batchBoundary<Boundary::Open>});

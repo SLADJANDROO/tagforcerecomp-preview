@@ -4,18 +4,26 @@ namespace {
 using namespace duel_eng;
 using namespace duel_eng::native_adapter;
 constexpr const char *MODULE = "libduel_eng";
-constexpr uint32_t kSelectField=0xA4330;
-void swap_SelectIfMode1(SwapCtx &x) {
-    GuestStack frame(x,16);
-    x.ret(1);
-    if (x.at<uint16_t>(x.arg(0)+12)==1) x.ret(contextCall(x,kSelectField,x.arg(0),x.arg(1),x.arg(2),x.arg(3)));
+void swap_SelectIfMode1(SwapCtx &x) { selectFieldForMode(x, 1); }
+
+void swap_AppendHandCandidate(SwapCtx &x) {
+    x.ret(contextCall(x, 0xB88B4, x.arg(0), 11, x.arg(2), x.arg(3)));
 }
-void swap_AppendHandCandidate(SwapCtx &x) {x.ret(contextCall(x,0xB88B4,x.arg(0),11,x.arg(2),x.arg(3)));}
-void swap_ForwardBE2B8(SwapCtx &x) {x.ret(contextCall(x,0xBE2B8,x.arg(0),x.arg(1),1,x.arg(3)));}
-template<uint32_t Mode> void forwardBEC04(SwapCtx &x) {x.ret(contextCall(x,0xBEC04,x.arg(0),x.arg(1),x.arg(2),Mode));}
+
+void swap_ForwardBE2B8(SwapCtx &x) {
+    x.ret(contextCall(x, 0xBE2B8, x.arg(0), x.arg(1), 1, x.arg(3)));
+}
+template<uint32_t Mode> void forwardBEC04(SwapCtx &x) {
+    x.ret(contextCall(x, 0xBEC04, x.arg(0), x.arg(1), x.arg(2), Mode));
+}
+
 void swap_ForwardContextCardAndSide(SwapCtx &x) {
-    const uint32_t context=x.arg(0), owner=x.at<uint8_t>(context+2)&1u, id=x.at<uint16_t>(context), side=x.arg(1);
-    x.ret(owner); x.ret(x.callLocal(0xC2060,side,x.arg(2),x.arg(3),id,(side^owner)!=0,x.arg(5),x.arg(6),x.arg(7)));
+    const uint32_t context = x.arg(0);
+    const uint32_t owner = x.at<uint8_t>(context + 2) & 1u;
+    const uint32_t cardId = x.at<uint16_t>(context);
+    const uint32_t side = x.arg(1);
+    x.ret(owner);
+    x.ret(x.callLocal(0xC2060, side, x.arg(2), x.arg(3), cardId, side != owner, x.arg(5), x.arg(6), x.arg(7)));
 }
 SwapReg reg_AppendPayload({"libduel_eng.AppendPayloadCoordinateAtA847C", MODULE, 0xA847C, payloadCoordinate<false>});
 SwapReg reg_ResetPersist({"libduel_eng.ResetAndPersistPayloadCoordinate", MODULE, 0xA56D8, payloadCoordinate<true>});
