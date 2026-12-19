@@ -12,10 +12,19 @@ struct IdClass {
     uint8_t value;
 };
 
-template <size_t N> uint32_t classOf(const IdClass (&table)[N], uint32_t cardId) {
-    for (const IdClass &entry : table)
-        if (entry.cardId == cardId) return entry.value;
-    return 0;
+// An explicit class of zero is a valid match in 09F49084.
+template <size_t N>
+const IdClass *findClass(const IdClass (&table)[N], uint32_t cardId) {
+    for (const IdClass &entry : table) {
+        if (entry.cardId == cardId) return &entry;
+    }
+    return nullptr;
+}
+
+template <size_t N>
+uint32_t classOf(const IdClass (&table)[N], uint32_t cardId) {
+    const auto *match = findClass(table, cardId);
+    return match ? match->value : 0;
 }
 
 constexpr IdClass kTable09EC72B8[] = {
@@ -88,14 +97,12 @@ static_assert(sizeof(kTable09EC76B4) / sizeof(IdClass) == 10);
  * the start of the referenced block; the others compare argument 0 directly. */
 uint32_t idAt(SwapCtx &x) { return x.at<uint16_t>(x.arg(0)); }
 
-constexpr uint32_t kLast09EC72B8 = 4856; /* last constant the original compares against */
 void classify09EC72B8(SwapCtx &x) {
-    const uint32_t id = idAt(x);
-    const uint32_t value = classOf(kTable09EC72B8, id);
-    bool listed = false;
-    for (const IdClass &entry : kTable09EC72B8) listed |= entry.cardId == id;
-    x.c->r[3] = listed ? id : kLast09EC72B8; /* the compare register keeps the constant that matched */
-    x.ret(value);
+    const auto *match = findClass(kTable09EC72B8, idAt(x));
+    // r3 retains the last comparison operand on a miss. Table order matters.
+    constexpr auto count = sizeof(kTable09EC72B8) / sizeof(IdClass);
+    x.c->r[3] = match ? match->cardId : kTable09EC72B8[count - 1].cardId;
+    x.ret(match ? match->value : 0);
 }
 void classify09F49084(SwapCtx &x) { x.ret(classOf(kTable09F49084, x.arg(0))); }
 void classify09E6E9F4(SwapCtx &x) { x.ret(classOf(kTable09E6E9F4, x.arg(0))); }

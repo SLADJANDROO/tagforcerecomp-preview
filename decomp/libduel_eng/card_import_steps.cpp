@@ -3,7 +3,7 @@
 #include "../common/ehsys.h"
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -34,14 +34,7 @@ constexpr uint32_t kReferenceKind = 22, kReferenceMode = 14, kHandTableOffset = 
 constexpr uint32_t kFlagOffset = 204, kEnqueueCommand = 0x23, kEnqueueFlag = 0x8000, kEnqueueKind = 11;
 constexpr uint32_t kUnknownKey = 0xFFFF;
 
-uint32_t recordOffset(uint32_t player) { return (player & 1) * kPlayerRecordStride; }
-uint32_t recordAddr(SwapCtx &x, uint32_t player) { return x.moved(kDuelPlayerRecords, kModuleBase) + recordOffset(player); }
-void leaveRecordProduct(SwapCtx &x, uint32_t player) { x.c->hi = 0; x.c->lo = recordOffset(player); }
 uint32_t &word(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
-}
 /** Import with the argument registers as left by the caller; the return site is
  * where the original resumes. */
 uint32_t callImport(SwapCtx &x, uint32_t importNid, uint32_t returnSite) {
@@ -49,11 +42,11 @@ uint32_t callImport(SwapCtx &x, uint32_t importNid, uint32_t returnSite) {
     return x.callNidKeepRegs(importNid);
 }
 FieldCardSlot &slotOf(SwapCtx &x, uint32_t player, uint32_t slot) {
-    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + recordOffset(player) + slot * kFieldCardSlotStride);
+    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + step::playerRecordOffset(player) + slot * kFieldCardSlotStride);
 }
 /** Card id of hand entry (index) of a player's record (low 13 bits of the entry's first halfword). */
 uint32_t handCard(SwapCtx &x, uint32_t player, uint32_t index, uint32_t &halfword) {
-    halfword = x.at<uint16_t>(recordAddr(x, player) + kRecordHandUidEntries + index * sizeof(DuelCardUidEntry));
+    halfword = x.at<uint16_t>(step::playerRecordAddress(x, player) + kRecordHandUidEntries + index * sizeof(DuelCardUidEntry));
     return halfword & kCardIdMask;
 }
 
@@ -68,8 +61,8 @@ void handCardIsImportValue(SwapCtx &x) {
     }
     uint32_t half;
     const uint32_t card = handCard(x, x.arg(0), x.arg(2), half);
-    leaveRecordProduct(x, x.arg(0));
-    x.c->r[3] = recordAddr(x, x.arg(0));
+    step::writeRecordProduct(x, x.arg(0));
+    x.c->r[3] = step::playerRecordAddress(x, x.arg(0));
     x.c->r[2] = half;
     x.c->r[4] = card;
     x.ret(callImport(x, nid::Import98E07D26, site::HandImport) == kExpectedHandCard);
@@ -78,7 +71,7 @@ void handCardIsImportValue(SwapCtx &x) {
 void slotCardImportDistance(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     const uint32_t player = x.arg(0), slot = x.arg(1);
-    leaveRecordProduct(x, player);
+    step::writeRecordProduct(x, player);
     const uint32_t half = slotOf(x, player, slot).cardIdAndFlags;
     x.c->r[3] = half;
     x.c->r[2] = kSlotSpecialCard;
@@ -106,8 +99,8 @@ template <uint32_t Import, uint32_t Site> void requestHandImportGate(SwapCtx &x)
     }
     uint32_t half;
     const uint32_t card = handCard(x, player, x.arg(2), half);
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordAddr(x, player);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordAddress(x, player);
     x.c->r[2] = half;
     x.c->r[4] = card;
     x.ret(callImport(x, Import, Site) ? kRequestAccepted : 0);
@@ -142,7 +135,7 @@ void referenceCardIsMonster(SwapCtx &x) {
     }
     const uint32_t index = ref.handIndex & kHandTableIndexMask;
     x.c->r[3] = index << 2;
-    const uint32_t half = x.at<uint16_t>(recordAddr(x, 0) + kHandTableOffset + (index << 2));
+    const uint32_t half = x.at<uint16_t>(step::playerRecordAddress(x, 0) + kHandTableOffset + (index << 2));
     x.c->r[2] = half;
     x.c->r[4] = half & kCardIdMask;
     x.ret(callImport(x, ehsys::nid::CardIsMonster, site::ReferenceMonster) != 0);
@@ -183,7 +176,7 @@ void enqueueCommandOnce(SwapCtx &x) {
     x.c->r[5] = kEnqueueKind;
     x.c->r[6] = 0;
     x.c->r[7] = 0;
-    call(x, fn::EnqueuePacket, site::Enqueue);
+    step::callWithReturnSite(x, fn::EnqueuePacket, site::Enqueue);
 }
 /** Resolves (arguments 1, 2) to a 16-bit key and compares it with the key built
  * from the reference at argument 0 (player bit and index): 1 for the unknown
@@ -195,7 +188,7 @@ void resolvedKeyMatchesReference(SwapCtx &x) {
     x.c->r[4] = x.arg(1);
     x.c->r[5] = x.arg(2);
     x.c->r[6] = 0;
-    const uint32_t result = call(x, fn::Resolve16, site::Resolve);
+    const uint32_t result = step::callWithReturnSite(x, fn::Resolve16, site::Resolve);
     const uint32_t key = result & kLow16;
     x.c->r[5] = key;
     x.c->r[3] = kUnknownKey;
@@ -216,10 +209,10 @@ void effectiveCardMatchesHalfword(SwapCtx &x) {
     CallbackFrame<1> frame(x);
     const uint32_t player = x.arg(1), slot = x.arg(2);
     const uint32_t halfwordAt = x.arg(0);
-    leaveRecordProduct(x, player);
+    step::writeRecordProduct(x, player);
     x.c->r[16] = halfwordAt;
-    x.c->r[4] = recordOffset(player);
-    const uint32_t group = x.moved(kFieldCardSlots, kModuleBase) + kSlotFaceUp + recordOffset(player);
+    x.c->r[4] = step::playerRecordOffset(player);
+    const uint32_t group = x.moved(kFieldCardSlots, kModuleBase) + kSlotFaceUp + step::playerRecordOffset(player);
     x.c->r[3] = group;
     const uint32_t value = x.at<uint16_t>(group + slot * kFieldCardSlotStride);
     x.c->r[2] = value;
@@ -229,7 +222,7 @@ void effectiveCardMatchesHalfword(SwapCtx &x) {
     }
     x.c->r[4] = player;
     x.c->r[5] = slot;
-    const uint32_t id = call(x, fn::EffectiveCardId, site::Effective);
+    const uint32_t id = step::callWithReturnSite(x, fn::EffectiveCardId, site::Effective);
     const uint32_t expected = x.at<uint16_t>(halfwordAt);
     x.c->r[3] = expected;
     x.ret((expected ^ id) == 0);
@@ -246,16 +239,16 @@ void slotStepReturnsZero(SwapCtx &x) {
     }
     const uint32_t player = x.arg(1);
     x.c->r[3] = player & 1;
-    leaveRecordProduct(x, player);
-    x.c->r[7] = recordOffset(player);
-    x.c->r[3] = recordAddr(x, player);
+    step::writeRecordProduct(x, player);
+    x.c->r[7] = step::playerRecordOffset(player);
+    x.c->r[3] = step::playerRecordAddress(x, player);
     const uint32_t id = slotOf(x, player, x.arg(2)).cardIdAndFlags & kCardIdMask;
     x.c->r[2] = id;
     if (!id) {
         x.ret(0);
         return;
     }
-    x.ret(call(x, fn::SlotStep, site::SlotStep) == 0);
+    x.ret(step::callWithReturnSite(x, fn::SlotStep, site::SlotStep) == 0);
 }
 
 // clang-format off

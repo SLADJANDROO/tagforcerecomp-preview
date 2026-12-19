@@ -2,7 +2,7 @@
  * flag builders. See docs/tf1effects/PLAYER_RECORD_STEPS.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -29,26 +29,18 @@ constexpr uint32_t kRequestAccepted = 2048;
 constexpr uint32_t kFieldSlots = 5, kLow16 = 0xFFFF, kCardIdMask = 0x1FFF;
 constexpr uint32_t kStateFlagFaceUp = 7;
 
-uint32_t recordOffset(uint32_t player) { return (player & 1) * kPlayerRecordStride; }
-uint32_t recordAddr(SwapCtx &x, uint32_t player) { return x.moved(kDuelPlayerRecords, kModuleBase) + recordOffset(player); }
-/** The signed-multiply scratch every record access leaves in HI/LO. */
-void leaveRecordProduct(SwapCtx &x, uint32_t player) { x.c->hi = 0; x.c->lo = recordOffset(player); }
 /** Field-card slot of a player, addressed relative to this module copy. */
 FieldCardSlot &slotOf(SwapCtx &x, uint32_t player, int32_t slot) {
-    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + recordOffset(player) + static_cast<uint32_t>(slot) * kFieldCardSlotStride);
-}
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
+    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + step::playerRecordOffset(player) + static_cast<uint32_t>(slot) * kFieldCardSlotStride);
 }
 
 /** Hand count at or above 7 gives 1; otherwise 1 when the other-card count for
  * request code 4999 and no excluded slot is zero. */
 void handFullOrRequestIsZero(SwapCtx &x) {
     CallbackFrame<0> frame(x);
-    const uint32_t count = x.at<uint32_t>(recordAddr(x, x.arg(0)) + kRecordHandCount);
-    leaveRecordProduct(x, x.arg(0));
-    x.c->r[3] = recordOffset(x.arg(0));
+    const uint32_t count = x.at<uint32_t>(step::playerRecordAddress(x, x.arg(0)) + kRecordHandCount);
+    step::writeRecordProduct(x, x.arg(0));
+    x.c->r[3] = step::playerRecordOffset(x.arg(0));
     x.c->r[2] = count;
     x.c->r[1] = count < kHandCountLimit;
     if (count >= kHandCountLimit) {
@@ -57,7 +49,7 @@ void handFullOrRequestIsZero(SwapCtx &x) {
     }
     x.c->r[5] = kHandRequestCode;
     x.c->r[6] = 0xFFFFFFFF;
-    x.ret(call(x, fn::CountOthers, site::Others) == 0);
+    x.ret(step::callWithReturnSite(x, fn::CountOthers, site::Others) == 0);
 }
 /** True when 500 times the count of active field cards with card id 4908 is below the
  * player's life points (signed). */
@@ -66,12 +58,12 @@ void fieldCountBelowLifePoints(SwapCtx &x) {
     const uint32_t player = x.arg(0);
     x.c->r[16] = player;
     x.c->r[4] = kCountCardId;
-    const uint32_t count = call(x, fn::CountWithId, site::WithId);
+    const uint32_t count = step::callWithReturnSite(x, fn::CountWithId, site::WithId);
     const uint32_t threshold = count * kLifePointsPerCard;
     x.c->r[4] = threshold;
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordOffset(player);
-    const int32_t life = x.at<int32_t>(recordAddr(x, player) + kRecordLifePoints);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordOffset(player);
+    const int32_t life = x.at<int32_t>(step::playerRecordAddress(x, player) + kRecordLifePoints);
     x.ret(static_cast<int32_t>(threshold) < life);
 }
 /** 0 when the slot's face-up bit (7 of the state word) is set, otherwise 1 plus
@@ -79,9 +71,9 @@ void fieldCountBelowLifePoints(SwapCtx &x) {
 void faceDownSlotScore(SwapCtx &x) {
     const uint32_t player = x.arg(0);
     const int32_t slot = static_cast<int32_t>(x.arg(1));
-    leaveRecordProduct(x, player);
-    x.c->r[4] = recordOffset(player);
-    const uint32_t address = x.moved(kFieldCardSlots, kModuleBase) + recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[4] = step::playerRecordOffset(player);
+    const uint32_t address = x.moved(kFieldCardSlots, kModuleBase) + step::playerRecordOffset(player);
     x.c->r[3] = address + kSlotStateFlags;
     const uint32_t flags = slotOf(x, player, slot).stateFlags;
     if ((flags >> kStateFlagFaceUp) & 1)
@@ -94,12 +86,12 @@ void faceDownSlotScore(SwapCtx &x) {
 void handUidStep(SwapCtx &x) {
     const uint32_t player = x.arg(0);
     const DuelCardUidEntry &entry =
-        x.at<DuelCardUidEntry>(recordAddr(x, player) + kRecordHandUidEntries + x.arg(1) * sizeof(DuelCardUidEntry));
+        x.at<DuelCardUidEntry>(step::playerRecordAddress(x, player) + kRecordHandUidEntries + x.arg(1) * sizeof(DuelCardUidEntry));
     const uint32_t lowBit = (entry.uidLowSource >> 5) & 1, high = ((entry.uidHighSource >> 6) & 0xFF) << 1;
-    leaveRecordProduct(x, player);
+    step::writeRecordProduct(x, player);
     x.c->r[3] = lowBit;
     x.c->r[2] = high;
-    x.ret(contextCall(x, fn::UidStep, player, lowBit + high, recordOffset(player), x.arg(3)));
+    x.ret(contextCall(x, fn::UidStep, player, lowBit + high, step::playerRecordOffset(player), x.arg(3)));
 }
 /** For the current request's player: 2048 when the slot (arguments 1 + 2, below
  * five signed) holds a card, else 0. */
@@ -117,9 +109,9 @@ void requestSlotOccupied(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordAddr(x, player);
-    x.c->r[4] = recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordAddress(x, player);
+    x.c->r[4] = step::playerRecordOffset(player);
     const uint32_t id = slotOf(x, player, static_cast<int32_t>(sum)).cardIdAndFlags & kCardIdMask;
     x.ret(id ? kRequestAccepted : 0);
 }
@@ -147,7 +139,7 @@ void requestPlacementAccepted(SwapCtx &x) {
     x.c->r[8] = 1;
     x.c->r[4] = 1 - player;
     x.c->r[6] = player;
-    x.ret(call(x, fn::PlacementStep, site::Placement) ? kRequestAccepted : 0);
+    x.ret(step::callWithReturnSite(x, fn::PlacementStep, site::Placement) ? kRequestAccepted : 0);
 }
 /** When bit 1 of flag byte A is set clears bits 6..7 of flag byte B and returns 1;
  * otherwise runs the commit step. */
@@ -157,7 +149,7 @@ void clearBitOrCommit(SwapCtx &x) {
     const uint32_t bit = (gate >> 1) & 1;
     x.c->r[2] = bit;
     if (!bit) {
-        x.ret(call(x, fn::CommitStep, site::Commit));
+        x.ret(step::callWithReturnSite(x, fn::CommitStep, site::Commit));
         return;
     }
     uint8_t &byte = x.at<uint8_t>(x.moved(kFlagByteB, kModuleBase));
@@ -195,7 +187,7 @@ void requestWithTwoFlags(SwapCtx &x) {
     x.c->r[6] = x.arg(1) & kLow16;
     x.c->r[7] = flags;
     x.c->r[5] = 1;
-    call(x, fn::RecordRequest, site::Request);
+    step::callWithReturnSite(x, fn::RecordRequest, site::Request);
 }
 /** Four flags: argument 2 equal to 1, argument 3 nonzero, argument 2 equal to 8 or 7. */
 void requestWithFourFlags(SwapCtx &x) {
@@ -209,7 +201,7 @@ void requestWithFourFlags(SwapCtx &x) {
     x.c->r[6] = x.arg(1) & kLow16;
     x.c->r[7] = flags;
     x.c->r[5] = 1;
-    call(x, fn::RecordRequest, site::RequestB);
+    step::callWithReturnSite(x, fn::RecordRequest, site::RequestB);
 }
 /** Selector 2 request: kind flags only plus a fixed bit 4; tail-calls the recorder. */
 void requestWithKindFlags(SwapCtx &x) {
