@@ -2,7 +2,7 @@
  * See docs/tf1effects/REFERENCE_ZONE_GATES.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -44,15 +44,8 @@ uint32_t playerOf(const Reference &r) { return r.header02 & 1; }
 uint32_t flagOf(const Reference &r) { return (r.header02 >> 14) & 1; }
 uint32_t byte2Of(const Reference &r) { return r.header02 & 0xFF; }
 
-uint32_t recordOffset(uint32_t player) { return (player & 1) * kPlayerRecordStride; }
-uint32_t recordAddr(SwapCtx &x, uint32_t player) { return x.moved(kDuelPlayerRecords, kModuleBase) + recordOffset(player); }
-void leaveRecordProduct(SwapCtx &x, uint32_t player) { x.c->hi = 0; x.c->lo = recordOffset(player); }
 uint32_t &word(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
-}
-uint32_t countOf(SwapCtx &x, uint32_t player, uint32_t field) { return x.at<uint32_t>(recordAddr(x, player) + field); }
+uint32_t countOf(SwapCtx &x, uint32_t player, uint32_t field) { return x.at<uint32_t>(step::playerRecordAddress(x, player) + field); }
 
 /** Kind 35, or an empty graveyard for the reference's player: the graveyard step decides; otherwise 0. */
 void kindOrEmptyGraveyard(SwapCtx &x) {
@@ -63,8 +56,8 @@ void kindOrEmptyGraveyard(SwapCtx &x) {
     if (kindOf(ref) != kKindThirtyFive) {
         const uint32_t player = playerOf(ref);
         x.c->r[6] = player;
-        leaveRecordProduct(x, player);
-        x.c->r[3] = recordOffset(player);
+        step::writeRecordProduct(x, player);
+        x.c->r[3] = step::playerRecordOffset(player);
         const uint32_t count = countOf(x, player, kRecordGraveyardCount);
         x.c->r[2] = count;
         if (count) {
@@ -73,7 +66,7 @@ void kindOrEmptyGraveyard(SwapCtx &x) {
             return;
         }
     }
-    x.ret(call(x, fn::GraveyardStep, site::Graveyard));
+    x.ret(step::callWithReturnSite(x, fn::GraveyardStep, site::Graveyard));
 }
 /** (Kind 35, or the deck step for (player, -1) nonzero) and the player's deck is not empty. */
 void deckStepAndNonEmptyDeck(SwapCtx &x) {
@@ -87,7 +80,7 @@ void deckStepAndNonEmptyDeck(SwapCtx &x) {
         x.c->r[2] = byte2Of(ref);
         x.c->r[5] = kDeckStepArgument;
         x.c->r[4] = playerOf(ref);
-        if (!call(x, fn::DeckStep, site::Deck)) {
+        if (!step::callWithReturnSite(x, fn::DeckStep, site::Deck)) {
             x.c->r[2] = 0;
             x.ret(0);
             return;
@@ -95,8 +88,8 @@ void deckStepAndNonEmptyDeck(SwapCtx &x) {
     }
     const uint32_t player = playerOf(x.at<Reference>(refAddress));
     x.c->r[4] = player;
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordOffset(player);
     x.ret(countOf(x, player, kRecordDeckCount) != 0);
 }
 /** Kind other than 35, duel phase Main 1 and the phase step nonzero: 2; otherwise 0. */
@@ -117,7 +110,7 @@ void phaseStepGate(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    x.ret(call(x, fn::PhaseStep, site::Phase) ? kPhaseResult : 0);
+    x.ret(step::callWithReturnSite(x, fn::PhaseStep, site::Phase) ? kPhaseResult : 0);
 }
 /** The deck-kind step for (player bit, 1) is nonzero and the deck of the player
  * (player bit xor flag bit 14) is not empty. */
@@ -129,15 +122,15 @@ void deckKindStepAndFlaggedDeck(SwapCtx &x) {
     x.c->r[16] = refAddress;
     x.c->r[5] = kDeckKindArgument;
     x.c->r[4] = playerOf(ref);
-    if (!call(x, fn::DeckKindStep, site::DeckKind)) {
+    if (!step::callWithReturnSite(x, fn::DeckKindStep, site::DeckKind)) {
         x.c->r[2] = 0;
         x.ret(0);
         return;
     }
     const uint32_t player = (playerOf(ref) ^ flagOf(ref)) & 1;
     x.c->r[4] = playerOf(ref);
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordOffset(player);
     x.ret(countOf(x, player, kRecordDeckCount) != 0);
 }
 /** The hand-kind step for (player bit, 22) is nonzero and the player's hand is empty. */
@@ -149,15 +142,15 @@ void handKindStepAndEmptyHand(SwapCtx &x) {
     x.c->r[16] = refAddress;
     x.c->r[5] = kHandKindArgument;
     x.c->r[4] = playerOf(ref);
-    if (!call(x, fn::HandKindStep, site::HandKind)) {
+    if (!step::callWithReturnSite(x, fn::HandKindStep, site::HandKind)) {
         x.c->r[2] = 0;
         x.ret(0);
         return;
     }
     const uint32_t player = playerOf(x.at<Reference>(refAddress));
     x.c->r[4] = player;
-    leaveRecordProduct(x, player);
-    x.c->r[3] = recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[3] = step::playerRecordOffset(player);
     x.ret(countOf(x, player, kRecordHandCount) == 0);
 }
 /** Word 77DA8 is zero and the slot (word 77DC0) of the player (word 77DA4) has a
@@ -175,17 +168,17 @@ void slotWordThenStepBelowFour(SwapCtx &x) {
     x.c->r[5] = slot;
     x.c->r[4] = player;
     const uint32_t base = x.moved(kFieldCardSlots, kModuleBase) + kSlotFaceUp;
-    leaveRecordProduct(x, player);
-    x.c->r[6] = recordOffset(player);
-    x.c->r[3] = base + recordOffset(player);
-    const uint32_t half = x.at<uint16_t>(base + recordOffset(player) + slot * kFieldCardSlotStride);
+    step::writeRecordProduct(x, player);
+    x.c->r[6] = step::playerRecordOffset(player);
+    x.c->r[3] = base + step::playerRecordOffset(player);
+    const uint32_t half = x.at<uint16_t>(base + step::playerRecordOffset(player) + slot * kFieldCardSlotStride);
     x.c->r[2] = half;
     if (!half) {
         x.c->r[2] = 0;
         x.ret(0);
         return;
     }
-    x.ret(static_cast<int32_t>(call(x, fn::SlotStep, site::Slot)) < static_cast<int32_t>(kSlotLimit));
+    x.ret(static_cast<int32_t>(step::callWithReturnSite(x, fn::SlotStep, site::Slot)) < static_cast<int32_t>(kSlotLimit));
 }
 /** Kind other than 35: card ids 6538, 6536, 5989 and 5984 select the second argument of the
  * mapped step (6393, 6311, 5948, 5948); others keep argument 1. Kind 35 gives 1. */
@@ -207,7 +200,7 @@ void mappedIdStep(SwapCtx &x) {
     }
     x.c->r[2] = byte2Of(ref);
     x.c->r[4] = playerOf(ref);
-    x.ret(call(x, fn::IdMappedStep, site::IdMapped) != 0);
+    x.ret(step::callWithReturnSite(x, fn::IdMappedStep, site::IdMapped) != 0);
 }
 /** Kind 18 with word 77DA8 zero and word 77DA4 equal to the reference's player bit: the pending
  * step for (word 77DA4, word 77DC0, 6312) nonzero gives 1. */
@@ -240,7 +233,7 @@ void kindEighteenPending(SwapCtx &x) {
     x.c->r[2] = next_callbacks::upperAddress(x, offsetOf(kWord77DC0));
     x.c->r[5] = word(x, kWord77DC0);
     x.c->r[6] = kPendingArgument;
-    x.ret(call(x, fn::PendingStep, site::Pending) ? 1 : 0);
+    x.ret(step::callWithReturnSite(x, fn::PendingStep, site::Pending) ? 1 : 0);
 }
 /** The reference pointed to by the optional pointer global: its player (bit 0 xor bit 14) must
  * equal argument 0; with argument 1 equal to 11, a pointer request for (argument 0, the card id
@@ -271,7 +264,7 @@ void pointerReferenceRequest(SwapCtx &x) {
         card = x.at<uint16_t>(pointer - kBackStep);
         x.c->r[5] = card;
     }
-    x.ret(call(x, fn::PointerRequest, site::Pointer) ? kRequestAccepted : 0);
+    x.ret(step::callWithReturnSite(x, fn::PointerRequest, site::Pointer) ? kRequestAccepted : 0);
 }
 /** Always 0. When the opponent of the reference's player still has a deck and the
  * table entry for the player is zero, asks the kind-5 request for (player, 5, card id, 0). */
@@ -281,8 +274,8 @@ void requestKindFiveForOpponentDeck(SwapCtx &x) {
     const uint32_t bit = playerOf(ref), opponent = 1 - bit;
     x.c->r[5] = byte2Of(ref);
     x.c->r[8] = bit;
-    leaveRecordProduct(x, opponent);
-    x.c->r[3] = recordOffset(opponent);
+    step::writeRecordProduct(x, opponent);
+    x.c->r[3] = step::playerRecordOffset(opponent);
     const uint32_t deck = countOf(x, opponent, kRecordDeckCount);
     x.c->r[2] = deck;
     if (deck) {
@@ -294,7 +287,7 @@ void requestKindFiveForOpponentDeck(SwapCtx &x) {
             x.c->r[5] = kKindFiveCode;
             x.c->r[7] = 0;
             x.c->r[4] = bit;
-            call(x, fn::KindFiveRequest, site::KindFive);
+            step::callWithReturnSite(x, fn::KindFiveRequest, site::KindFive);
         }
     }
     x.c->r[2] = 0;

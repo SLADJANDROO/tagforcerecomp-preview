@@ -2,7 +2,7 @@
  * and the request globals. See docs/tf1effects/REFERENCE_GATE_STEPS.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -39,16 +39,9 @@ uint32_t kindOf(const Reference &r) { return (r.header02 >> 6) & 0x3F; }
 uint32_t playerOf(const Reference &r) { return r.header02 & 1; }
 uint32_t selectorOf(const Reference &r) { return (r.header02 >> 12) & 3; }
 
-uint32_t recordOffset(uint32_t player) { return (player & 1) * kPlayerRecordStride; }
-uint32_t recordAddr(SwapCtx &x, uint32_t player) { return x.moved(kDuelPlayerRecords, kModuleBase) + recordOffset(player); }
-void leaveRecordProduct(SwapCtx &x, uint32_t player) { x.c->hi = 0; x.c->lo = recordOffset(player); }
 uint32_t &word(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
 FieldCardSlot &slotOf(SwapCtx &x, uint32_t player, uint32_t slot) {
-    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + recordOffset(player) + slot * kFieldCardSlotStride);
-}
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
+    return x.at<FieldCardSlot>(x.moved(kFieldCardSlots, kModuleBase) + step::playerRecordOffset(player) + slot * kFieldCardSlotStride);
 }
 bool belowFive(uint32_t value) { return static_cast<int32_t>(value) < static_cast<int32_t>(kFieldSlots); }
 
@@ -66,7 +59,7 @@ void runStepForKindEightOrNine(SwapCtx &x) {
         x.c->r[4] = word(x, kWord4DC);
         x.c->r[5] = word(x, kWord4E0) + second;
         x.c->r[6] = x.c->r[7] = x.c->r[8] = x.c->r[9] = 0;
-        call(x, fn::RunStep, site::Run);
+        step::callWithReturnSite(x, fn::RunStep, site::Run);
     }
     x.c->r[3] = next_callbacks::upperAddress(x, offsetOf(kWord4C8));
     word(x, kWord4C8) = 0;
@@ -80,15 +73,15 @@ void queryThenSlotWordNonzero(SwapCtx &x) {
     x.c->r[17] = player;
     x.c->r[16] = slot;
     x.c->r[2] = next_callbacks::upperAddress(x, offsetOf(kDuelTurnPlayer));
-    if (!call(x, fn::PlacementQuery, site::Query)) {
+    if (!step::callWithReturnSite(x, fn::PlacementQuery, site::Query)) {
         x.c->r[2] = 0;
         x.ret(0);
         return;
     }
     x.c->r[3] = player & 1;
-    leaveRecordProduct(x, player);
-    x.c->r[4] = recordOffset(player);
-    x.c->r[3] = x.moved(kFieldCardSlots, kModuleBase) + kSlotFaceUp + recordOffset(player);
+    step::writeRecordProduct(x, player);
+    x.c->r[4] = step::playerRecordOffset(player);
+    x.c->r[3] = x.moved(kFieldCardSlots, kModuleBase) + kSlotFaceUp + step::playerRecordOffset(player);
     x.ret(x.at<uint16_t>(x.c->r[3] + slot * kFieldCardSlotStride) != 0);
 }
 /** Card id tiers of a reference: 2 for 6575, 6407 and 5354; 1 for 6540, 5729,
@@ -121,9 +114,9 @@ void referencePlayerSlotOccupied(SwapCtx &x) {
         return;
     }
     x.c->r[3] = player & 1;
-    leaveRecordProduct(x, player);
-    x.c->r[4] = recordOffset(player);
-    x.c->r[3] = recordAddr(x, player);
+    step::writeRecordProduct(x, player);
+    x.c->r[4] = step::playerRecordOffset(player);
+    x.c->r[3] = step::playerRecordAddress(x, player);
     x.ret((slotOf(x, player, slot).cardIdAndFlags & kCardIdMask) != 0);
 }
 /** Selector 1 with kind 5: 1. Otherwise a reference whose card id is 5379 asks
@@ -148,7 +141,7 @@ void referenceIdGate5379(SwapCtx &x) {
         x.ret(1);
         return;
     }
-    x.ret(call(x, fn::ReferenceNative, site::Native));
+    x.ret(step::callWithReturnSite(x, fn::ReferenceNative, site::Native));
 }
 /** The table step is nonzero and bit (argument 2) of the halfword at +12 of
  * element (argument 1) of the table (argument 0) is clear. */
@@ -158,7 +151,7 @@ void tableStepThenBitClear(SwapCtx &x) {
     x.c->r[18] = table;
     x.c->r[17] = element;
     x.c->r[16] = bit;
-    if (!call(x, fn::TableStep, site::Table)) {
+    if (!step::callWithReturnSite(x, fn::TableStep, site::Table)) {
         x.c->r[2] = 0;
         x.ret(0);
         return;
@@ -187,7 +180,7 @@ void referenceKindOrCount(SwapCtx &x) {
     x.c->r[6] = (half >> 6) & 0x1FF;
     x.c->r[7] = 1;
     x.c->r[8] = 0;
-    x.ret(call(x, fn::ReferenceCount, site::Count) != 0);
+    x.ret(step::callWithReturnSite(x, fn::ReferenceCount, site::Count) != 0);
 }
 /** The opponent of the reference's player has cards in hand and the opponent
  * step returns a positive (signed) value. */
@@ -196,15 +189,15 @@ void opponentHandAndStepPositive(SwapCtx &x) {
     const Reference &ref = x.at<Reference>(x.arg(0));
     const uint32_t bit = playerOf(ref), opponent = 1 - bit;
     x.c->r[5] = bit;
-    leaveRecordProduct(x, opponent);
-    x.c->r[3] = recordOffset(opponent);
-    const uint32_t count = x.at<uint32_t>(recordAddr(x, opponent) + kRecordHandCount);
+    step::writeRecordProduct(x, opponent);
+    x.c->r[3] = step::playerRecordOffset(opponent);
+    const uint32_t count = x.at<uint32_t>(step::playerRecordAddress(x, opponent) + kRecordHandCount);
     x.c->r[2] = count;
     if (!count) {
         x.ret(0);
         return;
     }
-    x.ret(static_cast<int32_t>(call(x, fn::OpponentCount, site::Opponent)) > 0);
+    x.ret(static_cast<int32_t>(step::callWithReturnSite(x, fn::OpponentCount, site::Opponent)) > 0);
 }
 /** Kind 35, or the duel phase is Main 1: the opponent step for (1 - player bit,
  * 1, 0) is positive (signed); otherwise 0. */
@@ -228,7 +221,7 @@ void kindOrPhaseOpponentStep(SwapCtx &x) {
     x.c->r[6] = 0;
     x.c->r[2] = playerOf(ref);
     x.c->r[4] = 1 - playerOf(ref);
-    x.ret(static_cast<int32_t>(call(x, fn::OpponentHandStep, site::HandStep)) > 0);
+    x.ret(static_cast<int32_t>(step::callWithReturnSite(x, fn::OpponentHandStep, site::HandStep)) > 0);
 }
 /** The opponent sum step for (1 - the reference's player bit) plus the
  * opponent's hand count is positive (signed). */
@@ -240,12 +233,12 @@ void opponentSumPositive(SwapCtx &x) {
     x.c->r[3] = bit;
     x.c->r[2] = 1;
     x.c->r[4] = 1 - bit;
-    const uint32_t step = call(x, fn::OpponentSum, site::Sum);
+    const uint32_t step = step::callWithReturnSite(x, fn::OpponentSum, site::Sum);
     const uint32_t bitAgain = x.at<Reference>(ref).header02 & 1, opponent = 1 - bitAgain;
     x.c->r[5] = bitAgain;
-    leaveRecordProduct(x, opponent);
-    x.c->r[4] = recordOffset(opponent);
-    const uint32_t count = x.at<uint32_t>(recordAddr(x, opponent) + kRecordHandCount);
+    step::writeRecordProduct(x, opponent);
+    x.c->r[4] = step::playerRecordOffset(opponent);
+    const uint32_t count = x.at<uint32_t>(step::playerRecordAddress(x, opponent) + kRecordHandCount);
     x.c->r[3] = count;
     x.ret(static_cast<int32_t>(count + step) > 0);
 }

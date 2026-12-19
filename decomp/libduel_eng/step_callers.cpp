@@ -2,7 +2,7 @@
  * calls and returns or reshapes the result. See docs/tf1effects/STEP_CALLERS.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -50,35 +50,30 @@ struct TargetRef {
 };
 static_assert(offsetof(TargetRef, flags16) == 22);
 
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
-}
-
 /** Argument 3 selects which of two queries runs; the other registers are the
  * callee's own. */
 void selectQueryByFlag(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     if (x.arg(3))
-        x.ret(call(x, fn::QueryAWithFlagB, site::QueryWithFlag));
+        x.ret(step::callWithReturnSite(x, fn::QueryAWithFlagB, site::QueryWithFlag));
     else
-        x.ret(call(x, fn::QueryAWithoutFlagB, site::QueryWithoutFlag));
+        x.ret(step::callWithReturnSite(x, fn::QueryAWithoutFlagB, site::QueryWithoutFlag));
 }
 /** True when the shared count is positive (signed). */
 void countIsPositive(SwapCtx &x) {
     CallbackFrame<0> frame(x);
-    x.ret(static_cast<int32_t>(call(x, fn::CountStep, site::Count)) > 0);
+    x.ret(static_cast<int32_t>(step::callWithReturnSite(x, fn::CountStep, site::Count)) > 0);
 }
 /** Asks for the effective card id of argument 0, then requests it with the tag. */
 void requestEffectiveCardId(SwapCtx &x) {
     CallbackFrame<1> frame(x);
     const uint32_t card = x.arg(0);
     x.c->r[16] = card;
-    const uint32_t id = call(x, fn::EffectiveCardId, site::EffectiveId);
+    const uint32_t id = step::callWithReturnSite(x, fn::EffectiveCardId, site::EffectiveId);
     x.c->r[4] = card;
     x.c->r[5] = kRequestCardIdTag;
     x.c->r[6] = id;
-    x.ret(call(x, fn::CardIdRequest, site::CardIdRequest));
+    x.ret(step::callWithReturnSite(x, fn::CardIdRequest, site::CardIdRequest));
 }
 /** (player, slot): the slot's 13-bit card id becomes argument 0 of the step. */
 void cardIdOfSlotStep(SwapCtx &x) {
@@ -109,7 +104,7 @@ void maskedRequestResult(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     x.c->r[6] = x.arg(1);
     x.c->r[5] = kRequestMask;
-    x.ret(call(x, fn::MaskedRequest, site::MaskedRequest) ? kMaskedResult : 0);
+    x.ret(step::callWithReturnSite(x, fn::MaskedRequest, site::MaskedRequest) ? kMaskedResult : 0);
 }
 /** Header word from the low bit of argument 0 (moved to bit 31), a tag and the
  * low half of argument 1; zeros for the last two arguments. */
@@ -123,13 +118,13 @@ void packedHeaderStep(SwapCtx &x) {
 /** Runs the probe; when it is nonzero applies the step with (26, 1). */
 void probeThenApply(SwapCtx &x) {
     CallbackFrame<0> frame(x);
-    if (!call(x, fn::ProbeStep, site::Probe)) {
+    if (!step::callWithReturnSite(x, fn::ProbeStep, site::Probe)) {
         x.ret(0);
         return;
     }
     x.c->r[4] = kApplyArgument;
     x.c->r[5] = 1;
-    x.ret(call(x, fn::ApplyStep, site::Apply));
+    x.ret(step::callWithReturnSite(x, fn::ApplyStep, site::Apply));
 }
 /** Kind-15 reference whose flag bit differs from its player bit. */
 void kindFifteenFlagDiffers(SwapCtx &x) {
@@ -154,7 +149,7 @@ void slotLimitedStep(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    x.ret(call(x, fn::SlotLimitedStep, site::SlotLimited));
+    x.ret(step::callWithReturnSite(x, fn::SlotLimitedStep, site::SlotLimited));
 }
 
 // clang-format off

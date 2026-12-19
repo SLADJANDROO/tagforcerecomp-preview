@@ -2,7 +2,7 @@
  * against the request globals. See docs/tf1effects/REQUEST_GATE_STEPS.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -34,10 +34,6 @@ constexpr uint32_t kFieldSlots = 5, kSelectionLimit = 11, kRequestAccepted = 204
 constexpr uint32_t kEnqueueCommand = 0x1B, kEnqueueFlag = 0x8000, kLow16 = 0xFFFF;
 
 uint32_t &word(SwapCtx &x, uint32_t address) { return x.at<uint32_t>(x.moved(address, kModuleBase)); }
-uint32_t call(SwapCtx &x, uint32_t callee, uint32_t returnSite) {
-    next_callbacks::callAt(x, callee, offsetOf(returnSite));
-    return x.c->r[2];
-}
 bool belowFive(uint32_t sum) { return static_cast<int32_t>(sum) < static_cast<int32_t>(kFieldSlots); }
 
 /** Index (argument 0) whose table word is 1 runs the start step; otherwise the
@@ -49,7 +45,7 @@ void startOrRecord(SwapCtx &x, uint32_t kind, uint32_t startSite) {
     x.c->r[7] = entry;
     x.c->r[3] = kStartTable;
     if (entry == kStartTable) {
-        call(x, fn::StartStep, startSite);
+        step::callWithReturnSite(x, fn::StartStep, startSite);
         return;
     }
     x.c->r[5] = kind;
@@ -79,7 +75,7 @@ void enqueueFlaggedCommand(SwapCtx &x) {
     x.c->r[5] = x.arg(1) & kLow16;
     x.c->r[6] = 1;
     x.c->r[7] = 1;
-    call(x, fn::EnqueuePacket, site::Enqueue);
+    step::callWithReturnSite(x, fn::EnqueuePacket, site::Enqueue);
 }
 /** Not the last player recorded: placement step for (last player word,
  * request halfword, argument 0, slot) with slot (arguments 1 + 2) below five. */
@@ -104,7 +100,7 @@ void requestCheckAgainstLastPlayer(SwapCtx &x) {
     x.c->r[5] = word(x, kLastSlotA);
     x.c->r[6] = player;
     x.c->r[8] = 1;
-    x.ret(call(x, fn::PlacementStep, site::Placement) ? kRequestAccepted : 0);
+    x.ret(step::callWithReturnSite(x, fn::PlacementStep, site::Placement) ? kRequestAccepted : 0);
 }
 /** Slot (arguments 1 + 2) below five and the placement query for (last player,
  * argument 0, slot) nonzero: accepted unless argument 0 is the last player and
@@ -124,7 +120,7 @@ void requestPlacementUnlessLast(SwapCtx &x) {
     x.c->r[4] = word(x, kLastPlayerA);
     x.c->r[5] = player;
     x.c->r[6] = sum;
-    if (!call(x, fn::PlacementQuery, site::PlacementQuery)) {
+    if (!step::callWithReturnSite(x, fn::PlacementQuery, site::PlacementQuery)) {
         x.ret(0);
         return;
     }
@@ -156,7 +152,7 @@ void turnPlayerPlacementUnlessLast(SwapCtx &x) {
     }
     x.c->r[5] = x.arg(0);
     x.c->r[6] = sum;
-    if (!call(x, fn::PlacementQuery, site::TurnQuery)) {
+    if (!step::callWithReturnSite(x, fn::PlacementQuery, site::TurnQuery)) {
         x.ret(0);
         return;
     }
@@ -182,7 +178,7 @@ void turnPlayerXorSelectionAccepted(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    x.ret(call(x, fn::OwnerZone, site::OwnerZone) ? kRequestAccepted : 0);
+    x.ret(step::callWithReturnSite(x, fn::OwnerZone, site::OwnerZone) ? kRequestAccepted : 0);
 }
 /** While word 4CC is set: runs the drain step; clears the word when word 4C8 is
  * zero. Returns 1 whenever the word was set, else 0. */
@@ -194,7 +190,7 @@ void drainWhilePending(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    call(x, fn::DrainStep, site::Drain);
+    step::callWithReturnSite(x, fn::DrainStep, site::Drain);
     if (!word(x, kRequestWord4C8)) word(x, kRequestWord4CC) = 0;
     x.ret(1);
 }
@@ -210,7 +206,7 @@ void bitClearThenRevalidate(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    x.ret(call(x, fn::Revalidate, site::Revalidate));
+    x.ret(step::callWithReturnSite(x, fn::Revalidate, site::Revalidate));
 }
 /** A reference's player bit (byte 2 bit 0) and index (bits 1..5): the context
  * owner query for the opposite player is at least the slot's linked word
@@ -231,7 +227,7 @@ void ownerQueryAtLeastLink(SwapCtx &x) {
     x.c->r[16] = link;
     x.c->r[2] = 1;
     x.c->r[5] = 1 - player;
-    const uint32_t result = call(x, fn::ContextOwner, site::ContextOwner);
+    const uint32_t result = step::callWithReturnSite(x, fn::ContextOwner, site::ContextOwner);
     const uint32_t value = x.at<uint32_t>(link);
     x.c->r[3] = value;
     x.ret(!(result < value));
