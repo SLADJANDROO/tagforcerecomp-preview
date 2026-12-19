@@ -3,7 +3,7 @@
 #include "callback_frame.h"
 #include "duel_data.h"
 #include "effect_context.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -47,15 +47,15 @@ constexpr uint32_t kReleaseFlags = 0x1000; // historical notes: release at resol
 constexpr uint32_t kBoundedProbeMode = 10;
 constexpr uint32_t kGraveyardModeTwo = 2;
 constexpr uint32_t kSlotFlagBit = 13; // bit of FieldCardSlot::cardIdAndFlags tested by one probe
-constexpr uint32_t kMismatchedSideFlag = 0x40000;
+constexpr uint32_t kSideComparisonFlag = 0x40000;
 constexpr uint32_t kSlotsPerSideShift = 4;
 constexpr uint32_t kBoundedSlotLimit = 11; // exclusive, signed comparison
 
 /** Context block built on the stack by the release wrapper. Only the first
  * three bytes are known to be consumed by the mass-action routine. */
 struct TemporaryContext {
-    uint16_t unknown00;
-    uint8_t flags02; // bit 0 is set from the low bit of the wrapper argument
+    uint16_t firstHalfword;
+    uint8_t flagBit; // bit 0 is set from the low bit of the wrapper argument
     uint8_t unknown03;
     uint8_t unknown04[20];
 };
@@ -67,6 +67,17 @@ constexpr uint32_t kSavedS0Offset = 8;
 
 uint32_t slotIndex(uint32_t side, uint32_t slot) { return slot + (side << kSlotsPerSideShift); }
 uint32_t slotBit(uint32_t index) { return 1u << (index & 31); }
+
+// A side occupies 16 bits. The CPU masks the shift count to five bits,
+// but the callee still sees the unmasked index in r3.
+uint32_t prepareSlotProbe(SwapCtx &x) {
+    const uint32_t index = slotIndex(x.arg(1), x.arg(2));
+    const uint32_t mask = slotBit(index);
+    x.c->r[2] = 1;
+    x.c->r[3] = index;
+    x.c->r[16] = mask;
+    return mask;
+}
 
 /** Tail call: the routine's result and registers are the wrapper's own. */
 void tailMassAction(SwapCtx &x, uint32_t destination, uint32_t flags) {
@@ -88,8 +99,7 @@ uint32_t callMassAction(SwapCtx &x, uint32_t context, uint32_t mask, uint32_t de
     x.c->r[5] = mask;
     x.c->r[6] = destination;
     x.c->r[7] = flags;
-    next_callbacks::callAt(x, fn::ApplyMassAction, offsetOf(returnSite));
-    return x.c->r[2];
+    return step::callWithReturnSite(x, fn::ApplyMassAction, returnSite);
 }
 /** Runs the routine for one slot bit and reports whether that bit was accepted. */
 bool acceptsSlot(SwapCtx &x, uint32_t bit, uint32_t destination, uint32_t flags,
@@ -101,10 +111,7 @@ bool acceptsSlot(SwapCtx &x, uint32_t bit, uint32_t destination, uint32_t flags,
  * flags word is argument 3 unchanged. */
 void graveyardAcceptsSlot(SwapCtx &x) {
     CallbackFrame<1> frame(x);
-    const uint32_t index = slotIndex(x.arg(1), x.arg(2)), bit = slotBit(index);
-    x.c->r[2] = 1;
-    x.c->r[3] = index;
-    x.c->r[16] = bit;
+    const uint32_t bit = prepareSlotProbe(x);
     x.ret(acceptsSlot(x, bit, DestinationGraveyard, x.arg(3), site::GraveyardAcceptsSlot));
 }
 
@@ -150,11 +157,8 @@ void graveyardAcceptsSlotWithoutFirstHalfword(SwapCtx &x) {
 void destinationAcceptsSlot(SwapCtx &x) {
     CallbackFrame<1> frame(x);
     const uint32_t side = x.arg(1);
-    const uint32_t index = slotIndex(side, x.arg(2)), bit = slotBit(index);
-    x.c->r[2] = 1;
-    x.c->r[3] = index;
-    x.c->r[16] = bit;
-    const uint32_t flags = side == x.arg(3) ? kNoFlags : kMismatchedSideFlag;
+    const uint32_t bit = prepareSlotProbe(x);
+    const uint32_t flags = side == x.arg(3) ? kNoFlags : kSideComparisonFlag;
     x.ret(acceptsSlot(x, bit, x.arg(4), flags, site::DestinationAcceptsSlot));
 }
 
@@ -162,35 +166,14 @@ void destinationAcceptsSlot(SwapCtx &x) {
  * calling the routine. */
 void graveyardAcceptsBoundedSlot(SwapCtx &x) {
     CallbackFrame<1> frame(x);
-    const uint32_t index = slotIndex(x.arg(1), x.arg(2)), bit = slotBit(index);
     const bool inRange = static_cast<int32_t>(x.arg(2)) < static_cast<int32_t>(kBoundedSlotLimit);
     x.c->r[1] = inRange;
-    x.c->r[2] = 1;
-    x.c->r[3] = index;
-    x.c->r[16] = bit;
+    const uint32_t bit = prepareSlotProbe(x);
     if (!inRange) {
         x.ret(0);
         return;
     }
     x.ret(acceptsSlot(x, bit, DestinationGraveyard, kBoundedProbeMode, site::BoundedSlot));
-}
-
-/** (flag, mask): release the masked cards through a zeroed temporary context
- * whose flag bit comes from the low bit of argument 0. */
-void releaseMaskedCards(SwapCtx &x) {
-    GuestStack frame(x, kTemporaryContextFrame);
-    const uint32_t context = frame.addr() + kTemporaryContextOffset;
-    const uint32_t returnAddress = x.c->r[31];
-    x.at<uint32_t>(frame.addr() + kSavedReturnOffset) = returnAddress;
-    auto &block = x.at<TemporaryContext>(context);
-    block = TemporaryContext{};
-    const uint32_t flag = x.arg(0) & 1;
-    block.flags02 = static_cast<uint8_t>(flag);
-    x.c->r[2] = flag;
-    x.c->r[3] = flag;
-    x.c->r[6] = 0;
-    x.ret(callMassAction(x, context, x.arg(1), DestinationGraveyard, kReleaseFlags, site::ReleaseMaskedCards));
-    x.c->r[31] = x.at<uint32_t>(frame.addr() + kSavedReturnOffset);
 }
 
 /** Stack frame of the context-building wrappers: 48 bytes with the return
@@ -215,7 +198,7 @@ public:
     TemporaryContext &build(uint32_t flag) {
         auto &block = x_.at<TemporaryContext>(context());
         block = TemporaryContext{};
-        block.flags02 = static_cast<uint8_t>(flag & 1);
+        block.flagBit = static_cast<uint8_t>(flag & 1);
         x_.c->r[2] = flag & 1;
         x_.c->r[3] = flag & 1;
         return block;
@@ -226,27 +209,30 @@ private:
     bool saveS0_;
 };
 
-/** (context, side, slot): is the slot accepted through the mode-two wrapper?
- * Arguments 2 and 3 stay live as received for that wrapper. */
+// Release uses the same zeroed context as mode two, with no first halfword.
+void releaseMaskedCards(SwapCtx &x) {
+    ContextFrame frame(x, false);
+    frame.build(x.arg(0));
+    const uint32_t mask = x.arg(1);
+    x.ret(callMassAction(x, frame.context(), mask, DestinationGraveyard, kReleaseFlags, site::ReleaseMaskedCards));
+}
+
+// The mode-two entry inherits arguments 2 and 3. Only replace the mask.
 void graveyardModeTwoAcceptsSlot(SwapCtx &x) {
     CallbackFrame<1> frame(x);
-    const uint32_t index = slotIndex(x.arg(1), x.arg(2)), bit = slotBit(index);
-    x.c->r[2] = 1;
-    x.c->r[3] = index;
-    x.c->r[16] = bit;
-    x.c->r[5] = bit;
-    x.c->r[31] = x.addr(offsetOf(site::GraveyardModeTwoProbe));
-    next_callbacks::call(x, fn::MassActionToGraveyardModeTwo);
-    x.ret((bit & x.c->r[2]) != 0);
+    const uint32_t mask = prepareSlotProbe(x);
+    x.c->r[5] = mask;
+    const uint32_t accepted = step::callWithReturnSite(x, fn::MassActionToGraveyardModeTwo, site::GraveyardModeTwoProbe);
+    x.ret((accepted & mask) != 0);
 }
 
 /** (flag, halfword, mask): graveyard with mode 2 through a zeroed context whose
  * first halfword is argument 1 and whose flag bit is argument 0's low bit. */
 void graveyardModeTwoWithContext(SwapCtx &x) {
     ContextFrame frame(x, false);
-    const uint32_t flag = x.arg(0), half = static_cast<uint16_t>(x.arg(1)), mask = x.arg(2);
+    const uint32_t flag = x.arg(0), mask = x.arg(2);
     auto &block = frame.build(flag);
-    block.unknown00 = static_cast<uint16_t>(half);
+    block.firstHalfword = static_cast<uint16_t>(x.arg(1));
     x.ret(callMassAction(x, frame.context(), mask, DestinationGraveyard, kGraveyardModeTwo, site::ModeTwoContext));
 }
 
@@ -268,7 +254,7 @@ void destinationAcceptsSlotWithContext(SwapCtx &x, uint32_t destination, uint32_
     const uint32_t index = slotIndex(side, x.arg(1)), bit = slotBit(index);
     x.c->r[16] = bit;
     auto &block = frame.build(side ^ x.arg(2));
-    block.unknown00 = static_cast<uint16_t>(x.arg(3));
+    block.firstHalfword = static_cast<uint16_t>(x.arg(3));
     x.ret((bit & callMassAction(x, frame.context(), bit, destination, kNoFlags, returnSite)) != 0);
 }
 void handAcceptsSlotWithContext(SwapCtx &x) {
@@ -291,12 +277,12 @@ void deckTopAcceptsSlotMatchingFlag(SwapCtx &x) {
     const uint32_t slotAddress = x.moved(kFieldCardSlots, kModuleBase) + offset + x.arg(2) * kFieldCardSlotStride;
     const uint32_t flag = (x.at<FieldCardSlot>(slotAddress).cardIdAndFlags >> kSlotFlagBit) & 1;
     x.c->r[16] = bit;
-    x.c->r[7] = flag != side ? kNoFlags : kMismatchedSideFlag;
+    const uint32_t flags = flag == side ? kSideComparisonFlag : kNoFlags;
     x.c->r[3] = x.moved(kDuelPlayerRecords, kModuleBase) + offset;
     x.c->hi = 0;
     x.c->lo = offset;
     x.c->r[2] = flag;
-    x.ret((bit & callMassAction(x, x.arg(0), bit, DestinationDeckTop, x.c->r[7], site::DeckTopSlotFlagProbe)) != 0);
+    x.ret(acceptsSlot(x, bit, DestinationDeckTop, flags, site::DeckTopSlotFlagProbe));
 }
 
 // clang-format off

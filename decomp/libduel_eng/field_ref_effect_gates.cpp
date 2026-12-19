@@ -2,7 +2,7 @@
  * 4022" predicate. See docs/tf1effects/FIELD_REF_EFFECT_GATES.md. */
 #include "callback_frame.h"
 #include "duel_data.h"
-#include "native_call.h"
+#include "duel_step_access.h"
 
 namespace {
 using namespace duel_eng;
@@ -40,55 +40,93 @@ constexpr uint32_t kPlayerBit = 1;
 constexpr uint32_t kSlotShift = 1;
 constexpr uint32_t kSlotMask = 0x1F;
 constexpr uint32_t kPlayerFlagBit19 = 1u << 19;
-constexpr uint32_t kRecordWordOffset = 0x10;
-constexpr uint32_t kFieldSlotWord0COffset = 0x0C;
-constexpr uint32_t kFieldSlotUnknown06Offset = 0x06;
+constexpr uint32_t kRecordWordOffset = offsetof(PlayerRecordHead, unknown10);
+constexpr uint32_t kFieldSlotWord0COffset = offsetof(FieldCardSlot, unknown0C);
+constexpr uint32_t kFieldSlotUnknown06Offset = offsetof(FieldCardSlot, unknown06);
 
-struct Decoded {
-    uint32_t byte, player, slot;
+struct SlotCoordinate {
+    uint32_t packed;
+    uint32_t player;
+    uint32_t slot;
+
+    uint32_t playerOffset() const { return step::playerRecordOffset(player); }
+    uint32_t slotOffset() const { return slot * kFieldCardSlotStride; }
+
+    uint32_t fieldBase(SwapCtx &x, uint32_t memberOffset) const {
+        return x.moved(kFieldCardSlots, kModuleBase) + playerOffset() + memberOffset;
+    }
 };
-Decoded decode(SwapCtx &x, uint32_t reference) {
-    const uint32_t byte = x.at<FieldSlotRef>(reference).coordinate;
-    return {byte, byte & kPlayerBit, (byte >> kSlotShift) & kSlotMask};
+
+SlotCoordinate decodeSlot(SwapCtx &x, uint32_t reference) {
+    const uint32_t packed = x.at<FieldSlotRef>(reference).coordinate;
+    return {packed, packed & kPlayerBit, (packed >> kSlotShift) & kSlotMask};
 }
-uint32_t playerOffset(uint32_t player) { return player * kPlayerRecordStride; }
-uint32_t slotsBase(SwapCtx &x) { return x.moved(kFieldCardSlots, kModuleBase); }
+
 uint32_t recordsBase(SwapCtx &x) { return x.moved(kDuelPlayerRecords, kModuleBase); }
 
-/** Product register pair the original leaves from its player-stride multiply. */
-void setProduct(SwapCtx &x, uint32_t product) {
-    x.c->hi = 0;
-    x.c->lo = product;
-}
-uint32_t callLacksEffect(SwapCtx &x, uint32_t reference, uint32_t returnSite) {
-    x.c->r[4] = reference;
-    next_callbacks::callAt(x, fn::LacksEffect4022, offsetOf(returnSite));
-    return x.c->r[2];
+// These two checks leave the same address calculation visible to the
+// effect callback. The other entries have different scratch registers.
+void exposeSlotLookup(SwapCtx &x, SlotCoordinate coordinate, uint32_t base, uint32_t comparison) {
+    x.c->r[8] = coordinate.packed;
+    x.c->r[7] = coordinate.playerOffset();
+    x.c->r[6] = base;
+    x.c->r[3] = comparison;
+    step::writeRecordProduct(x, coordinate.player);
+    x.c->r[2] = 0;
 }
 
-/** Occupied-by-unknown06 gate: a zero halfword at +6 of the referenced slot
- * hands over to the effect predicate; any other value returns false. */
+// Some callers forward the full result. Only the two preflight checks
+// below treat it as a boolean and read the reference again on success.
+uint32_t callLacksEffect(SwapCtx &x, uint32_t reference, uint32_t returnSite) {
+    x.c->r[4] = reference;
+    return step::callWithReturnSite(x, fn::LacksEffect4022, returnSite);
+}
+
+// The meaning of the halfword at +6 is unresolved. A nonzero value
+// short-circuits the effect check.
 void unknown06ZeroThenLacksEffect(SwapCtx &x) {
     CallbackFrame<0> frame(x);
     const uint32_t reference = x.arg(0);
-    const Decoded d = decode(x, reference);
-    const uint32_t offset = playerOffset(d.player);
-    const uint32_t base = slotsBase(x) + kFieldSlotUnknown06Offset + offset;
-    const uint32_t value = x.at<uint16_t>(base + d.slot * kFieldCardSlotStride);
-    x.c->r[8] = d.byte;
-    x.c->r[7] = offset;
-    x.c->r[6] = base;
-    x.c->r[3] = d.slot;
-    setProduct(x, offset);
-    x.c->r[2] = 0;
-    if (value) {
+    const auto coordinate = decodeSlot(x, reference);
+    const uint32_t base = coordinate.fieldBase(x, kFieldSlotUnknown06Offset);
+    const auto halfword = x.at<uint16_t>(base + coordinate.slotOffset());
+    exposeSlotLookup(x, coordinate, base, coordinate.slot);
+    x.ret(halfword == 0 ? callLacksEffect(x, reference, site::UnknownSlotWordZero) : 0);
+}
+
+void stateFlagsClearThenLacksEffect(SwapCtx &x) {
+    CallbackFrame<0> frame(x);
+    const uint32_t reference = x.arg(0);
+    const auto coordinate = decodeSlot(x, reference);
+    const uint32_t base = coordinate.fieldBase(x, offsetof(FieldCardSlot, stateFlags));
+    const uint32_t flags = x.at<uint32_t>(base + coordinate.slotOffset());
+    constexpr uint32_t blockingFlags = (1u << 22) | (1u << 23);
+    exposeSlotLookup(x, coordinate, base, (flags >> 22) & 1u);
+    x.ret((flags & blockingFlags) == 0 ? callLacksEffect(x, reference, site::StateFlagsClear) : 0);
+}
+
+void playerFlagClearThenLacksEffect(SwapCtx &x) {
+    CallbackFrame<0> frame(x);
+    const uint32_t reference = x.arg(0);
+    const auto coordinate = decodeSlot(x, reference);
+    const uint32_t record = step::playerRecordAddress(x, coordinate.player);
+    const auto flags = x.at<DuelPlayerStateFlags>(record).flags;
+    x.c->r[7] = coordinate.packed;
+    x.c->r[6] = coordinate.playerOffset();
+    x.c->r[3] = kPlayerRecordStride;
+    step::writeRecordProduct(x, coordinate.player);
+    if (flags & kPlayerFlagBit19) {
         x.ret(0);
         return;
     }
-    x.ret(callLacksEffect(x, reference, site::UnknownSlotWordZero));
+
+    const uint32_t base = coordinate.fieldBase(x, kFieldSlotUnknown06Offset);
+    x.c->r[3] = coordinate.slotOffset();
+    x.c->r[2] = 0;
+    const auto halfword = x.at<uint16_t>(base + coordinate.slotOffset());
+    x.ret(halfword == 0 ? callLacksEffect(x, reference, site::PlayerFlagClear) : 0);
 }
 
-/** Effect predicate first, then true when the slot's word at +0x0C is nonzero. */
 void lacksEffectAndSlotWord0CNonzero(SwapCtx &x) {
     CallbackFrame<1> frame(x);
     const uint32_t reference = x.arg(0);
@@ -97,41 +135,22 @@ void lacksEffectAndSlotWord0CNonzero(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    const Decoded d = decode(x, reference);
-    const uint32_t offset = playerOffset(d.player);
-    const uint32_t base = slotsBase(x) + kFieldSlotWord0COffset + offset;
-    x.c->r[6] = d.byte;
-    x.c->r[5] = offset;
+
+    const auto coordinate = decodeSlot(x, reference);
+    const uint32_t base = coordinate.fieldBase(x, kFieldSlotWord0COffset);
+    x.c->r[6] = coordinate.packed;
+    x.c->r[5] = coordinate.playerOffset();
     x.c->r[4] = base;
-    x.c->r[3] = d.slot;
-    setProduct(x, offset);
-    x.ret(x.at<uint32_t>(base + d.slot * kFieldCardSlotStride) != 0);
+    x.c->r[3] = coordinate.slot;
+    step::writeRecordProduct(x, coordinate.player);
+    x.ret(x.at<uint32_t>(base + coordinate.slotOffset()) != 0);
 }
 
-/** State flags bits 22 and 23 of the slot both clear: ask the effect predicate. */
-void stateFlagsClearThenLacksEffect(SwapCtx &x) {
-    CallbackFrame<0> frame(x);
-    const uint32_t reference = x.arg(0);
-    const Decoded d = decode(x, reference);
-    const uint32_t offset = playerOffset(d.player);
-    const uint32_t base = slotsBase(x) + offsetof(FieldCardSlot, stateFlags) + offset;
-    const uint32_t flags = x.at<uint32_t>(base + d.slot * kFieldCardSlotStride);
-    const uint32_t set22 = (flags >> 22) & 1, set23 = (flags >> 23) & 1;
-    x.c->r[8] = d.byte;
-    x.c->r[7] = offset;
-    x.c->r[6] = base;
-    x.c->r[3] = set22;
-    setProduct(x, offset);
-    x.c->r[2] = set22 + set23;
-    if (set22 + set23) {
-        x.ret(0);
-        return;
-    }
-    x.ret(callLacksEffect(x, reference, site::StateFlagsClear));
+bool recordWordIsSet(SwapCtx &x, uint32_t player) {
+    step::writeRecordProduct(x, player);
+    return x.at<PlayerRecordHead>(step::playerRecordAddress(x, player)).unknown10 != 0;
 }
 
-/** Effect predicate first, then true when the unknown word at +0x10 of the
- * referenced player's record or of the other player's record is nonzero. */
 void lacksEffectAndEitherRecordWordNonzero(SwapCtx &x) {
     CallbackFrame<1> frame(x);
     const uint32_t reference = x.arg(0);
@@ -140,54 +159,13 @@ void lacksEffectAndEitherRecordWordNonzero(SwapCtx &x) {
         x.ret(0);
         return;
     }
-    const uint32_t byte = x.at<FieldSlotRef>(reference).coordinate;
-    const uint32_t player = byte & kPlayerBit;
-    const uint32_t records = recordsBase(x);
-    const auto word = [&](uint32_t p) {
-        return x.at<PlayerRecordHead>(records + playerOffset(p)).unknown10;
-    };
-    x.c->r[3] = records + kRecordWordOffset;
+
+    const uint32_t player = decodeSlot(x, reference).player;
+    x.c->r[3] = recordsBase(x) + kRecordWordOffset;
     x.c->r[4] = kPlayerRecordStride;
     x.c->r[5] = player;
-    setProduct(x, playerOffset(player));
-    x.c->r[2] = 1;
-    if (word(player)) {
-        x.ret(1);
-        return;
-    }
-    const uint32_t other = (1 - player) & kPlayerBit;
-    setProduct(x, playerOffset(other));
-    x.ret(word(other) != 0);
-}
-
-/** Player state flag 19 clear and the slot's unknown06 halfword zero: ask the
- * effect predicate; otherwise false. */
-void playerFlagClearThenLacksEffect(SwapCtx &x) {
-    CallbackFrame<0> frame(x);
-    const uint32_t reference = x.arg(0);
-    const Decoded d = decode(x, reference);
-    const uint32_t offset = playerOffset(d.player);
-    const uint32_t flags =
-        x.at<DuelPlayerStateFlags>(recordsBase(x) + offset).flags;
-    x.c->r[7] = d.byte;
-    x.c->r[6] = offset;
-    x.c->r[3] = kPlayerRecordStride;
-    setProduct(x, offset);
-    if (flags & kPlayerFlagBit19) {
-        x.c->r[2] = 0;
-        x.ret(0);
-        return;
-    }
-    const uint32_t slotOffset = d.slot * kFieldCardSlotStride;
-    x.c->r[3] = slotOffset;
-    const uint32_t address = slotsBase(x) + kFieldSlotUnknown06Offset + offset + slotOffset;
-    if (x.at<uint16_t>(address)) {
-        x.c->r[2] = 0;
-        x.ret(0);
-        return;
-    }
-    x.c->r[2] = 0;
-    x.ret(callLacksEffect(x, reference, site::PlayerFlagClear));
+    // HI/LO identify the last record inspected. Stop at the first match.
+    x.ret(recordWordIsSet(x, player) || recordWordIsSet(x, 1u - player));
 }
 
 // clang-format off

@@ -1,4 +1,4 @@
-# Ten mass-action wrappers
+# Mass-action wrappers
 
 Complete primary functions from the exact-ID inventory. All ten call the shared routine at
 `09F35580` (upstream inventory label "Mass action", still unclaimed by any swap). The routine
@@ -54,6 +54,18 @@ original does; the test keeps it in 0..31. The same oracle method is used as abo
 `tools/test/tf1effects/mass_action_context_wrappers/`): 4,096 comparisons per root (2,048 per base), all
 instruction offsets visited, UBSan trap run of 1,024 per root, and a deliberate change of the 0x40000 flag
 was detected. The first group's test was re-run unchanged against the extended file.
+
+## Reading a single-slot result
+
+For side 1 and slot 3 the index is 19 and the requested mask is `0x00080000`.
+An accepted mask of `0x00000001` is nonzero but rejects that slot. A mask of
+`0x00080001` accepts it. The shift uses the low five index bits while the
+original index remains visible to the callee in the ordinary probe.
+
+The two uses of `0x40000` test different conditions. The destination probe
+sets it when the two side arguments differ. The deck-top flag probe sets it
+when bit 13 of the slot header equals the entire side argument. A side value
+of 2 can select player record 0 but cannot equal a single flag bit.
 
 ## Reproduction and bounded evidence
 

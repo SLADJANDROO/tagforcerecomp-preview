@@ -23,6 +23,18 @@ predicate, the scratch registers and the HI/LO pair the original leaves from its
 multiply, and that the first argument reaches the predicate unchanged. The bit-19 and flag names
 describe positions, not gameplay meaning.
 
+## What crosses the effect callback
+
+Three entries check the slot or player before calling the predicate. They forward
+the complete return word. A test double returning 2 should produce 2 on these
+paths. The other two entries use that result only to decide whether to continue.
+They decode the coordinate after the call, so a change to byte 2 redirects the
+lookup. Their final result is always 0 or 1.
+
+When checking both player records, a match in the first record skips the second
+multiply. HI/LO therefore identify which record was inspected last. Offsets +6
+and +0x0C remain structural names until their gameplay meaning is established.
+
 ## Reproduction and bounded evidence
 
 ```sh

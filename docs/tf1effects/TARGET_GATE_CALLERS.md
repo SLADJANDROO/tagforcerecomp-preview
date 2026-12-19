@@ -24,6 +24,18 @@ from the player-stride multiply, the relocated upper-address halves the original
 first argument reaches the predicate unchanged. The slot index of the occupied-first caller is used before
 any range check, as in the original; the test keeps it in 0..31 for that root.
 
+## Why the order of the checks matters
+
+For slot 5, the first two entries can return before touching the slot. The third
+reads the card ID first. Its return value can still be zero, but HI/LO and the
+player-record address now reflect the lookup. Keep the signed upper bound
+without adding an unsigned lower-bound check.
+
+The override entries also differ in access width and timing. A value of
+`0x00010000` at reference offset +20 passes the kind-18 word check. For kind
+15 the same bytes yield a zero low halfword unless the callback changes them.
+Read the halfword only after the predicate succeeds.
+
 ## Reproduction and bounded evidence
 
 ```sh
