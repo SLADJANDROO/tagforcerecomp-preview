@@ -19,11 +19,11 @@ void tailRecord(SwapCtx &x, uint32_t selector, uint32_t half0, uint32_t half1) {
     x.ret(contextCall(x, fn::RecordRequest, x.arg(0), selector, half0, half1));
 }
 /** (0, low16(arg1)); no scratch register is written. */
-void recordHighZero(SwapCtx &x, uint32_t selector) {
+void recordSecondOnly(SwapCtx &x, uint32_t selector) {
     tailRecord(x, selector, 0, x.arg(1) & kLow16);
 }
 /** (low16(arg1), 0); no scratch register is written. */
-void recordLowZero(SwapCtx &x, uint32_t selector) {
+void recordFirstOnly(SwapCtx &x, uint32_t selector) {
     tailRecord(x, selector, x.arg(1) & kLow16, 0);
 }
 /** (low16(arg1), low16(arg2)); r2 keeps low16(arg1) as in the originals. */
@@ -33,39 +33,36 @@ void recordTwoHalves(SwapCtx &x, uint32_t selector) {
     tailRecord(x, selector, first, x.arg(2) & kLow16);
 }
 
-void requestSelector4(SwapCtx &x) { recordHighZero(x, 4); }
+void requestSelector4(SwapCtx &x) { recordSecondOnly(x, 4); }
 void requestSelector5(SwapCtx &x) { recordTwoHalves(x, 5); }
-void requestSelector6Single(SwapCtx &x) { recordLowZero(x, 6); }
+void requestSelector6Single(SwapCtx &x) { recordFirstOnly(x, 6); }
 void requestSelector6Pair(SwapCtx &x) { recordTwoHalves(x, 6); }
-/** Selector 8 forwards argument 1 whole and packs two bytes: arg2 low byte in
- * bits 8..15 and arg3 low byte in bits 0..7. r3 keeps the low arg3 byte. */
-void requestSelector8(SwapCtx &x) {
-    const uint32_t lowByte = x.arg(3) & 0xFF;
-    const uint32_t packed = lowByte | ((x.arg(2) & 0xFF) << 8);
+// Selector 8 forwards the full first word. Selectors 11 and 18 truncate
+// it and reverse the two bytes of the second word.
+void recordBytePair(SwapCtx &x, uint32_t selector, uint32_t firstWord,
+                    uint32_t highByte, uint32_t lowByte) {
+    const uint32_t packed = ((highByte & 0xFFu) << 8) | (lowByte & 0xFFu);
     x.c->r[2] = packed;
-    x.c->r[3] = lowByte;
-    tailRecord(x, 8, x.arg(1), packed & kLow16);
+    x.c->r[3] = lowByte & 0xFFu;
+    tailRecord(x, selector, firstWord, packed);
+}
+
+void requestSelector8(SwapCtx &x) {
+    recordBytePair(x, 8, x.arg(1), x.arg(2), x.arg(3));
 }
 void requestSelector9(SwapCtx &x) { recordTwoHalves(x, 9); }
 void requestSelector14(SwapCtx &x) { recordTwoHalves(x, 14); }
-void requestSelector15Single(SwapCtx &x) { recordLowZero(x, 15); }
+void requestSelector15Single(SwapCtx &x) { recordFirstOnly(x, 15); }
 void requestSelector15Pair(SwapCtx &x) { recordTwoHalves(x, 15); }
 
-/** Selector 11 and 18 pack two argument bytes into the second halfword, argument
- * 3 in the high byte and argument 2 in the low byte. r2 keeps the packed value
- * and r3 the low byte. */
 void recordFirstHalfAndByteWord(SwapCtx &x, uint32_t selector) {
-    const uint32_t lowByte = x.arg(2) & 0xFF;
-    const uint32_t packed = lowByte | ((x.arg(3) & 0xFF) << 8);
-    x.c->r[2] = packed;
-    x.c->r[3] = lowByte;
-    tailRecord(x, selector, x.arg(1) & kLow16, packed);
+    recordBytePair(x, selector, x.arg(1) & kLow16, x.arg(3), x.arg(2));
 }
-void requestSelector10(SwapCtx &x) { recordLowZero(x, 10); }
+void requestSelector10(SwapCtx &x) { recordFirstOnly(x, 10); }
 void requestSelector11(SwapCtx &x) { recordFirstHalfAndByteWord(x, 11); }
 void requestSelector12(SwapCtx &x) { recordTwoHalves(x, 12); }
 void requestSelector18(SwapCtx &x) { recordFirstHalfAndByteWord(x, 18); }
-void requestSelector19Single(SwapCtx &x) { recordLowZero(x, 19); }
+void requestSelector19Single(SwapCtx &x) { recordFirstOnly(x, 19); }
 void requestSelector20(SwapCtx &x) { recordTwoHalves(x, 20); }
 /** Selector 19 with argument 2 reduced by one (wrapping) as the second halfword;
  * r2 keeps the reduced word and r3 low16(arg1). */

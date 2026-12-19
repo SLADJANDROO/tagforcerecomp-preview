@@ -179,10 +179,12 @@ void requestForCoordinate14(SwapCtx &x) {
   x.c->r[16] = context + offsetof(ContextKey, key);
   x.c->r[4] = x.c->r[2] & 511u;
   ctx::callAt(x, fn::LocatePhysicalKey, offsetOf(0x09F141C0));
-  x.c->r[3] = (x.c->r[2] >> 8) & 255u;
+  const uint32_t location = x.c->r[2];
+  const uint32_t coordinate = (location >> 8) & 0xFFu;
+  x.c->r[3] = coordinate;
   x.c->r[6] = kCoordinate14;
-  if (x.c->r[3] == kCoordinate14) {
-    x.c->r[5] = x.c->r[2] & 255u;
+  if (coordinate == kCoordinate14) {
+    x.c->r[5] = location & 0xFFu;
     x.ret(x.at<ContextKey>(context).key);
     x.c->r[4] = context;
     x.c->r[7] = x.c->r[2] & 511u;
@@ -213,6 +215,23 @@ void selectSideAfterCountAndPredicate(SwapCtx &x) {
   x.ret(x.c->r[2] ? 1u : 0xFFFFFFFFu);
 }
 
+// The context check can change the owner. Read the packed source only
+// after it succeeds and pass the refreshed owner in both argument slots.
+bool passesContextAndOwnerChecks(SwapCtx &x, uint32_t context,
+                                 uint32_t contextReturn, uint32_t ownerReturn) {
+  ctx::callAt(x, fn::Gate67810, offsetOf(contextReturn));
+  if (x.c->r[2] == 0)
+    return false;
+
+  const uint32_t source = ctx::source(x, context);
+  const uint32_t owner = source & 1u;
+  x.c->r[2] = source;
+  x.c->r[4] = owner;
+  x.c->r[5] = owner;
+  ctx::callAt(x, fn::QueryD8914, offsetOf(ownerReturn));
+  return x.c->r[2] != 0;
+}
+
 /** Require Gate67810 then the same-owner pair predicate. Each accepted gate
  * triggers a fresh owner read. Finally query(owner,card,0) and return whether
  * its signed result is at least2. Every earlier rejection returns0. */
@@ -220,16 +239,7 @@ void countAtLeast2AfterContextAndOwnerGates(SwapCtx &x) {
   CallbackFrame<1> frame(x);
   const uint32_t context = x.arg(0);
   x.c->r[16] = context;
-  ctx::callAt(x, fn::Gate67810, offsetOf(0x09EDBEF8));
-  if (!x.c->r[2]) {
-    x.ret(0);
-    return;
-  }
-  x.ret(ctx::source(x, context));
-  x.c->r[4] = x.c->r[2] & 1u;
-  x.c->r[5] = x.c->r[4];
-  ctx::callAt(x, fn::QueryD8914, offsetOf(0x09EDBF14));
-  if (!x.c->r[2]) {
+  if (!passesContextAndOwnerChecks(x, context, 0x09EDBEF8, 0x09EDBF14)) {
     x.ret(0);
     return;
   }
@@ -247,16 +257,7 @@ void dispatchAfterContextAndOwnerGates(SwapCtx &x) {
   const uint32_t context = x.arg(0), value = x.arg(1);
   x.c->r[17] = context;
   x.c->r[16] = value;
-  ctx::callAt(x, fn::Gate67810, offsetOf(0x09EDC024));
-  if (!x.c->r[2]) {
-    x.ret(0);
-    return;
-  }
-  x.ret(ctx::source(x, context));
-  x.c->r[4] = x.c->r[2] & 1u;
-  x.c->r[5] = x.c->r[4];
-  ctx::callAt(x, fn::QueryD8914, offsetOf(0x09EDC040));
-  if (!x.c->r[2]) {
+  if (!passesContextAndOwnerChecks(x, context, 0x09EDC024, 0x09EDC040)) {
     x.ret(0);
     return;
   }

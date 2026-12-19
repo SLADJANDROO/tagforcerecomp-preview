@@ -72,6 +72,22 @@ void dispatchZeroedContextForOwner(SwapCtx &x) {
   ctx::callAt(x, fn::DispatchCA854, offsetOf(0x09F35FF0));
 }
 
+// The two queries have different fallback results. Preserve the signed
+// comparison in r1 and restore the original arguments only for dispatch.
+void dispatchIfAtLeast(SwapCtx &x, int32_t minimum, uint32_t fallback,
+                       uint32_t context, uint32_t value, uint32_t callee, uint32_t returnSite) {
+  const int32_t result = static_cast<int32_t>(x.c->r[2]);
+  const bool belowMinimum = result < minimum;
+  x.c->r[1] = belowMinimum;
+  if (belowMinimum) {
+    x.ret(fallback);
+    return;
+  }
+  x.c->r[4] = context;
+  x.c->r[5] = value;
+  ctx::callAt(x, callee, offsetOf(returnSite));
+}
+
 /** Query(owner,card,0). Signed results below2 return0, including negatives;
  * otherwise forward the original context and saved argument1 to Next15C1C.
  * The true branch alone overwrites arg0 with the context after the query. */
@@ -85,14 +101,7 @@ void dispatchAfterCardCountAtLeast2(SwapCtx &x) {
   x.c->r[6] = 0;
   x.c->r[4] = x.c->r[2] & 1u;
   ctx::callAt(x, fn::CountB8C28, offsetOf(0x09E8726C));
-  x.c->r[1] = static_cast<int32_t>(x.c->r[2]) < 2;
-  if (x.c->r[1]) {
-    x.ret(0);
-    return;
-  }
-  x.c->r[4] = context;
-  x.c->r[5] = value;
-  ctx::callAt(x, fn::Next15C1C, offsetOf(0x09E87288));
+  dispatchIfAtLeast(x, 2, 0, context, value, fn::Next15C1C, 0x09E87288);
 }
 
 /** Resolve the context's9-bit physical key. If the returned coordinate's low
@@ -133,14 +142,7 @@ void dispatchAfterSerialQueryAtLeast3(SwapCtx &x) {
   x.ret(x.c->r[2] << 17);
   x.c->r[4] = x.c->r[2] >> 23;
   ctx::callAt(x, fn::QueryDB238, offsetOf(0x09F12C84));
-  x.c->r[1] = static_cast<int32_t>(x.c->r[2]) < 3;
-  if (x.c->r[1]) {
-    x.ret(1);
-    return;
-  }
-  x.c->r[4] = context;
-  x.c->r[5] = value;
-  ctx::callAt(x, fn::NextA4330, offsetOf(0x09F12CA0));
+  dispatchIfAtLeast(x, 3, 1, context, value, fn::NextA4330, 0x09F12CA0);
 }
 
 /** Reject initial serialFlags bit2. Otherwise call SourceStep with original

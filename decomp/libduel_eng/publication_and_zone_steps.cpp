@@ -19,13 +19,13 @@ struct PacketFields {
 static_assert(sizeof(PacketFields) == 6 && offsetof(PacketFields, second) == 4);
 enum class Payload { None, Owner, OwnerFirst, OwnerPair, OwnerReversedPair };
 enum class Code : uint32_t {
-  Code01 = 1,
-  Code2F = 47,
-  Code3A = 58,
-  Code3B = 59,
-  Code3C = 60,
-  Code42 = 66,
-  Code45 = 69
+  Code01 = 0x01,
+  Code2F = 0x2F,
+  Code3A = 0x3A,
+  Code3B = 0x3B,
+  Code3C = 0x3C,
+  Code42 = 0x42,
+  Code45 = 0x45
 };
 struct ReturnSites {
   uint32_t published, polled;
@@ -55,7 +55,7 @@ unsigned loadPayload(SwapCtx &x, Payload form) {
   return form == Payload::OwnerFirst ? 2 : 3;
 }
 
-/** Increment the LIVE counter after publication, preserving32-bit wrap and the
+/** Increment the LIVE counter after publication, preserving 32-bit wrap and the
  * two distinct native scratch layouts. Code45 immediately polls with r2 holding
  * the upper module address and r3 the new counter; other roots return with r3
  * as the upper address and arg0 the new counter. */
@@ -71,18 +71,19 @@ void advanceCounter(SwapCtx &x, bool pollImmediately) {
   x.at<uint32_t>(x.addr(kPublicationCounter)) = next;
 }
 
-/** Phase0 publishes once, fills only missing payload lanes with zero and then
+/** Phase 0 publishes once, fills only missing payload lanes with zero and then
  * increments the provider-mutable counter. All ordinary roots return here;
- * code45 alone polls during the same invocation. Nonzero phase skips publish.
+ * code 0x45 alone polls during the same invocation. Nonzero phase skips publish.
  * A zero poll clears unknown10D8CC, preserving poll's r2 and all other effects.
  * There is no inferred completion boolean or private transport implementation.
  */
-void publicationStep(SwapCtx &x, Code code, Payload payload, ReturnSites sites,
-                     bool pollImmediately = false) {
+void publicationStep(SwapCtx &x, Code code, Payload payload, ReturnSites sites) {
+  const bool pollImmediately = code == Code::Code45;
   CallbackFrame<0> frame(x);
   const unsigned initialized = loadPayload(x, payload);
-  x.ret(x.at<uint32_t>(x.addr(kPublicationCounter)));
-  if (!x.c->r[2]) {
+  const uint32_t phase = x.at<uint32_t>(x.addr(kPublicationCounter));
+  x.c->r[2] = phase;
+  if (phase == 0) {
     x.c->r[4] = static_cast<uint32_t>(code);
     for (unsigned lane = initialized; lane < 3; ++lane)
       x.c->r[5 + lane] = 0;
@@ -120,8 +121,7 @@ void advancePublication42(SwapCtx &x) {
  * publish. It retains its unique counter/r2 scratch state across the immediate
  * poll. */
 void advancePublication45(SwapCtx &x) {
-  publicationStep(x, Code::Code45, Payload::OwnerPair, {0x09F37A04, 0x09F37A24},
-                  true);
+  publicationStep(x, Code::Code45, Payload::OwnerPair, {0x09F37A04, 0x09F37A24});
 }
 /** Code2F forwards both packet halves but defers polling until a later call. */
 void advancePublication2F(SwapCtx &x) {

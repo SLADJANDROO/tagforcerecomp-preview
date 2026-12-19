@@ -168,3 +168,18 @@ cases,49,152 queue-step cases and81,920 command-producer cases. An attempted
 whole-library byte-identity shortcut did not match after the template signature
 change; it was not treated as semantic evidence. These fresh behavior checks
 superseded that shortcut.
+
+## Following the amount through the two entries
+
+| Input or branch | Protocol 0x24 | Protocol 0x25 |
+| --- | --- | --- |
+| Zero amount | Preserve incoming r2 | Return zero |
+| Positive amount 65536 on the direct path | Submit 65535 | Submit 65535 if admitted |
+| Amount 0x80000001 on the direct path | Submit low half 1 | Submit low half 1 if admitted |
+| Final result on the direct path | Card 5197 policy result | 1 after notification |
+
+The bound is a signed comparison. The last example survives it as a negative
+word before truncation. When card 4694 redirects 0x24, command 30 runs first
+and the delegated 0x25 entry receives the unbounded amount. The notification
+uses the live stack bytes after the preceding calls. Only the low owner bit
+and amount are replaced.

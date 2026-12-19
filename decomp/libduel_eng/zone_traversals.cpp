@@ -9,29 +9,22 @@ using zone_traversal::Visit;
 constexpr uint32_t kGraveyardCoordinate = 14, kDeckCoordinate = 13;
 constexpr int32_t kNoLimit = 0;
 
-/** Graveyard entries of the argument owner, coordinate 14. Two EU copies. */
-void visitOwnGraveyardA(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kGraveyardStorage, kGraveyardCoordinate, 0x09F1FBE0, Side::Own, kNoLimit});
+// Storage and coordinate form a pair. Keep the EU return address at each
+// entry point because the provider can observe which caller invoked it.
+void visitGraveyard(SwapCtx &x, Side side, uint32_t returnSite) {
+  zone_traversal::visitLive(x, Visit{kGraveyardStorage, kGraveyardCoordinate, returnSite, side, kNoLimit});
 }
-void visitOwnGraveyardB(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kGraveyardStorage, kGraveyardCoordinate, 0x09F207E4, Side::Own, kNoLimit});
+
+void visitDeckTop(SwapCtx &x, Side side, int32_t limit, uint32_t returnSite) {
+  zone_traversal::visitLive(x, Visit{kDeckStorage, kDeckCoordinate, returnSite, side, limit});
 }
-/** Graveyard entries of the opposite owner (`1 - owner`, passed unmasked). */
-void visitOppositeGraveyard(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kGraveyardStorage, kGraveyardCoordinate, 0x09F1BBB4, Side::Opposite, kNoLimit});
-}
-/** Up to the first five deck entries of the argument owner, coordinate 13. */
-void visitOwnDeckTopFive(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kDeckStorage, kDeckCoordinate, 0x09F186C4, Side::Own, 5});
-}
-/** Up to the first five deck entries of the opposite owner. */
-void visitOppositeDeckTopFive(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kDeckStorage, kDeckCoordinate, 0x09F1957C, Side::Opposite, 5});
-}
-/** Up to the first three deck entries of the argument owner. */
-void visitOwnDeckTopThree(SwapCtx &x) {
-  zone_traversal::visitLive(x, Visit{kDeckStorage, kDeckCoordinate, 0x09F1D4D0, Side::Own, 3});
-}
+
+void visitOwnGraveyardA(SwapCtx &x)     { visitGraveyard(x, Side::Own, 0x09F1FBE0); }
+void visitOwnGraveyardB(SwapCtx &x)     { visitGraveyard(x, Side::Own, 0x09F207E4); }
+void visitOppositeGraveyard(SwapCtx &x) { visitGraveyard(x, Side::Opposite, 0x09F1BBB4); }
+void visitOwnDeckTopFive(SwapCtx &x)    { visitDeckTop(x, Side::Own, 5, 0x09F186C4); }
+void visitOppositeDeckTopFive(SwapCtx &x) { visitDeckTop(x, Side::Opposite, 5, 0x09F1957C); }
+void visitOwnDeckTopThree(SwapCtx &x)   { visitDeckTop(x, Side::Own, 3, 0x09F1D4D0); }
 
 // clang-format off
 SwapReg rGraveA({"libduel_eng.VisitOwnGraveyardCoordinatesA","libduel_eng",offsetOf(0x09F1FB98),visitOwnGraveyardA});

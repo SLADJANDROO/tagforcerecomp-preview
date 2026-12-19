@@ -36,7 +36,7 @@ static_assert(sizeof(NotificationPayload) == 4);
 static_assert(sizeof(RequestFrame) == 32 &&
               offsetof(RequestFrame, notification) == 28);
 
-/** Test one native field predicate with fresh full owner and fixed zone11.
+/** Test one native field predicate with fresh full owner and fixed zone 11.
  * Retain its complete result and all callee scratch effects; signed-negative
  * results are nonzero rejections just like positive results. */
 bool rejectsFieldRequest(SwapCtx &x, uint32_t owner, uint32_t card,
@@ -86,14 +86,24 @@ void notifyAmount(SwapCtx &x, uint32_t owner, uint32_t amount,
   ctx::callAt(x, fn::Notify, offsetOf(returnSite));
 }
 
-/** Protocol25 request: optional6149 gate, ordered6224/6662 gates, then6340
- * count gate. All reject with0. Accepted nonzero amounts saturate only at the
- * signed positive bound, enqueue mode0, optionally process opposite slots
- * unless cardParameter==5531, notify16 and return1 regardless of callee
- * results. Arguments live in s0/s1/s2; RA is at+12 of the32-byte guest frame,
- * leaving the notification at+28 untouched until its exact native construction
- * point.
- */
+// A failed check ends the request. The order also determines which
+// callbacks can modify the field before the count is read.
+bool canSubmitAmount25(SwapCtx &x, uint32_t owner, bool checkOptionalCard) {
+  if (checkOptionalCard && rejectsFieldRequest(x, owner, kOptionalGateCard, 0x09F28CF4))
+    return false;
+  if (rejectsFieldRequest(x, owner, kFirstGateCard, 0x09F28D14) ||
+      rejectsFieldRequest(x, owner, kSecondGateCard, 0x09F28D30))
+    return false;
+
+  x.c->r[4] = owner;
+  x.c->r[5] = kCountGateCard;
+  x.c->r[6] = kAnyPosition;
+  ctx::callAt(x, fn::CountCard, offsetOf(0x09F28D4C));
+  return x.c->r[2] == 0;
+}
+
+// Protocol 0x25 reports admission. Once admitted, the notification
+// result cannot turn success into failure.
 void requestAmount25(SwapCtx &x) {
   CallbackFrame<3, 32, 12> frame(x);
   const uint32_t owner = x.arg(0), optionalCheck = x.arg(2);
@@ -102,25 +112,11 @@ void requestAmount25(SwapCtx &x) {
   x.c->r[16] = cardParameter;
   x.c->r[17] = amount;
   x.c->r[18] = owner;
-  if (!amount) {
+  if (amount == 0 || !canSubmitAmount25(x, owner, optionalCheck != 0)) {
     x.ret(0);
     return;
   }
-  if ((optionalCheck &&
-       rejectsFieldRequest(x, owner, kOptionalGateCard, 0x09F28CF4)) ||
-      rejectsFieldRequest(x, owner, kFirstGateCard, 0x09F28D14) ||
-      rejectsFieldRequest(x, owner, kSecondGateCard, 0x09F28D30)) {
-    x.ret(0);
-    return;
-  }
-  x.c->r[4] = owner;
-  x.c->r[5] = kCountGateCard;
-  x.c->r[6] = kAnyPosition;
-  ctx::callAt(x, fn::CountCard, offsetOf(0x09F28D4C));
-  if (x.c->r[2]) {
-    x.ret(0);
-    return;
-  }
+
   amount = x.c->r[17] = boundedAmount(x, amount);
   submitAmount(x, owner, amount, 0x25, 0, 0x09F28D90);
   x.ret(kSkipSlotEffectsCard);
@@ -132,13 +128,22 @@ void requestAmount25(SwapCtx &x) {
   x.ret(1);
 }
 
-/** Protocol24 request: zero amount preserves incoming r2. Otherwise query
- * card4694 for full wrapped1-owner. Any nonzero result queues command30 and
- * delegates to protocol25 with the ORIGINAL amount and fixed(1,4694), retaining
- * its exact result. Zero query submits protocol24 mode4, notifies17, then runs
- * card5197 policy with mode1 even if prior callees suppressed their work.
- * The final policy result is returned unchanged. Frame/stack payload semantics
- * match requestAmount25; the two roots intentionally differ on zero amount. */
+// Redirection happens before saturation. Command 30 runs first and the
+// delegated request receives the original amount, including its high bits.
+void redirectToAmount25(SwapCtx &x, uint32_t opposite, uint32_t owner, uint32_t amount) {
+  x.c->r[4] = opposite;
+  x.c->r[5] = kRedirectCard;
+  ctx::callAt(x, fn::Command30, offsetOf(0x09F29A18));
+
+  x.c->r[4] = owner;
+  x.c->r[5] = amount;
+  x.c->r[6] = 1;
+  x.c->r[7] = kRedirectCard;
+  ctx::callAt(x, fn::Request25, offsetOf(0x09F29A2C));
+}
+
+// Protocol 0x24 preserves the incoming result for a zero amount.
+// Otherwise it returns either the delegated result or the policy result.
 void requestAmount24(SwapCtx &x) {
   CallbackFrame<3, 32, 12> frame(x);
   const uint32_t owner = x.arg(0);
@@ -148,20 +153,14 @@ void requestAmount24(SwapCtx &x) {
   if (!amount)
     return;
   x.ret(1);
-  const uint32_t opposite = x.c->r[17] = 1u - owner;
+  const uint32_t opposite = 1u - owner;
+  x.c->r[17] = opposite;
   x.c->r[4] = opposite;
   x.c->r[5] = kRedirectCard;
   x.c->r[6] = kAnyPosition;
   ctx::callAt(x, fn::CountCard, offsetOf(0x09F29A04));
   if (x.c->r[2]) {
-    x.c->r[4] = opposite;
-    x.c->r[5] = kRedirectCard;
-    ctx::callAt(x, fn::Command30, offsetOf(0x09F29A18));
-    x.c->r[4] = owner;
-    x.c->r[5] = amount;
-    x.c->r[6] = 1;
-    x.c->r[7] = kRedirectCard;
-    ctx::callAt(x, fn::Request25, offsetOf(0x09F29A2C));
+    redirectToAmount25(x, opposite, owner, amount);
     return;
   }
   amount = x.c->r[18] = boundedAmount(x, amount);

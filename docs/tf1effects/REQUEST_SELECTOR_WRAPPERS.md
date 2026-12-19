@@ -70,3 +70,17 @@ trap instrumentation.
 
 The recorder is a controlled double. No recorded vanilla session reaches these ten
 functions, so no runtime parity is claimed. Effectful swaps declare no purity or regions.
+
+## Distinguishing the byte-pair encodings
+
+For arg1 = `0x12345678`, arg2 = `0xAB` and arg3 = `0xCD`, inspect the
+registers at entry to the recorder. The stored record alone hides the
+difference in the first argument width.
+
+| Selector | r6 | r7 | r3 |
+| --- | --- | --- | --- |
+| 8 | 0x12345678 | 0xABCD | 0xCD |
+| 11 or 18 | 0x5678 | 0xCDAB | 0xAB |
+
+The recorder stores only the low half of r6. The words observed before
+that store are part of the call contract.
