@@ -20,6 +20,7 @@ from unicorn import (
     UC_MODE_MIPS32,
     UC_MODE_LITTLE_ENDIAN,
     UC_HOOK_CODE,
+    UC_HOOK_INTR,
 )
 from unicorn.mips_const import (
     UC_MIPS_REG_0,
@@ -191,9 +192,28 @@ class CallerOracle:
         for off in self.externals:
             cpu.mem_write(self.base + off, bytes.fromhex("0800e00300000000"))
         cpu.hook_add(UC_HOOK_CODE, self._hook)
+        cpu.hook_add(UC_HOOK_INTR, self._allegrex)
         return cpu
 
+    def _allegrex(self, cpu, interrupt, _):
+        """Emulate the PSP CPU's MAX and MIN (SPECIAL funct 0x2C/0x2D, signed), which a MIPS32 model rejects as a reserved
+        instruction (exception 20). Anything else stops the run, so the caller's final-PC check fails."""
+        pc = self._last_pc
+        word = struct.unpack("<I", bytes(cpu.mem_read(pc, 4)))[0]
+        if interrupt != 20 or word >> 26 != 0 or (word >> 6) & 31 != 0 or word & 63 not in (0x2C, 0x2D):
+            cpu.emu_stop()
+            return
+        rs, rt, rd = (word >> 21) & 31, (word >> 16) & 31, (word >> 11) & 31
+        signed = lambda v: v - (1 << 32) if v & 0x80000000 else v
+        a = signed(cpu.reg_read(UC_MIPS_REG_0 + rs) & 0xFFFFFFFF)
+        b = signed(cpu.reg_read(UC_MIPS_REG_0 + rt) & 0xFFFFFFFF)
+        value = max(a, b) if word & 63 == 0x2C else min(a, b)
+        if rd:
+            cpu.reg_write(UC_MIPS_REG_0 + rd, value & 0xFFFFFFFF)
+        cpu.reg_write(UC_MIPS_REG_PC, pc + 4)
+
     def _hook(self, cpu, address, length, opaque):
+        self._last_pc = address
         off = address - self.base
         for start, size in [self.root, *self.native.items()]:
             if start <= off < start + size:

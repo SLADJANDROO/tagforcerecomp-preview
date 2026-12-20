@@ -11,5 +11,6 @@ The module keeps its state in two blocks of its own data: a 0xB8-byte list state
 |---|---|---|
 | `lifecycle.cpp` | module entry, `Start`, `Shutdown`, selected-entry query, table preparation, file-buffer release/free, asynchronous file load start and completion, key comparison | [docs/tf1effects/TUTORIALLIST_LIFECYCLE.md](../../docs/tf1effects/TUTORIALLIST_LIFECYCLE.md) |
 | `screen.cpp` | per-frame step, load polling, keyed lookups, page layout, pad handling, number/row/title drawing | [docs/tf1effects/TUTORIALLIST_SCREEN.md](../../docs/tf1effects/TUTORIALLIST_SCREEN.md) |
+| `drawing.cpp` | the draw function, tabs, entry panel, cursor frame, fading tile and scroll bar | [docs/tf1effects/TUTORIALLIST_DRAWING.md](../../docs/tf1effects/TUTORIALLIST_DRAWING.md) |
 
-The remaining functions (the other drawing routines) follow in a later change.
+All 26 functions of the module are covered.

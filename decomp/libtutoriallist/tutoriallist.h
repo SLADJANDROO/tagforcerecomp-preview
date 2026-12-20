@@ -15,8 +15,8 @@ namespace nid = ehsys::nid;
 namespace libtutoriallist {
 using namespace duel_eng;
 
-/* The temporaries t4..t7 (the shared Reg enum stops at t3). */
-constexpr uint32_t t4 = 12, t5 = 13, t6 = 14, t7 = 15;
+/* The temporaries t4..t7 and s5..s7 (the shared Reg enum stops at t3 and s4). */
+constexpr uint32_t t4 = 12, t5 = 13, t6 = 14, t7 = 15, s5 = 21, s6 = 22, s7 = 23;
 
 constexpr uint32_t kBase = 0x08efca00;
 constexpr uint32_t off(uint32_t addr) { return addr - kBase; }
@@ -43,7 +43,12 @@ constexpr uint32_t HandleInput = off(0x08efebf8);
 constexpr uint32_t DrawSpriteResource1011 = off(0x08efd0e8);
 constexpr uint32_t DrawTitleBar = off(0x08efd1a4);
 constexpr uint32_t DrawEntryRow = off(0x08efd824);
-constexpr uint32_t DrawEntryPanel = off(0x08efd9f0);   /* not a swap yet: the row draws it through its own code */
+constexpr uint32_t DrawEntryPanel = off(0x08efd9f0);
+constexpr uint32_t DrawCursorFrame = off(0x08efdc54);
+constexpr uint32_t DrawFadingTile = off(0x08efdee0);
+constexpr uint32_t DrawScrollBar = off(0x08efe164);
+constexpr uint32_t DrawTabs = off(0x08efd2f0);
+constexpr uint32_t Draw = off(0x08efccf4);   /* the module's draw function for the scene */
 }  // namespace fn
 
 /* The module's own data, as offsets from the module base. */
@@ -96,7 +101,7 @@ constexpr uint32_t kFirstSpecialEntry = 8;
 /* Pad bits as the engine reports them, and the sound effects the screen plays (ids as the game passes them). */
 constexpr uint32_t kPadUp = 0x10, kPadDown = 0x40, kPadSwitchPage = 0x83A0;   /* left, right, L, R and square switch the page */
 constexpr uint32_t kSoundMove = 0x6212, kSoundConfirm = 0x6213, kSoundCancel = 0x6214, kSoundSwitchPage = 0x621B;
-constexpr uint32_t kSpriteKey = 0x1011, kTextureKey = 0x1003, kTitleKey = 0x1020;   /* keys of data::KeyTable */
+constexpr uint32_t kSpriteKey = 0x1011, kTextureKey = 0x1003, kTabTextureKey = 0x1002, kTitleKey = 0x1020;   /* keys of data::KeyTable */
 constexpr uint32_t kFadeColor = 0xFF000000u, kFadeFrames = 0x10;
 constexpr uint32_t kIdleFrames = 0x258;   /* argument of SetAttractTimer after a choice */
 
@@ -128,6 +133,36 @@ inline uint32_t callImport(SwapCtx &x, uint32_t importNid, uint32_t returnSite) 
 inline uint32_t callOwn(SwapCtx &x, uint32_t function, uint32_t returnSite) {
     x.c->r[31] = x.moved(returnSite, kBase);
     return x.callLocal(function, x.arg(0), x.arg(1), x.arg(2), x.arg(3), x.arg(4), x.arg(5), x.arg(6), x.arg(7));
+}
+
+/* The frame of a routine that saves s0..s7, fp and ra in one block: s0 at `firstSaved`, then s1..s7, fp, ra (4 bytes each). */
+class WideFrame {
+public:
+    WideFrame(SwapCtx &x, uint32_t frameBytes, uint32_t firstSaved) : x_(x), stack_(x, frameBytes), first_(firstSaved) {
+        for (unsigned j = 0; j < 8; ++j) x.at<uint32_t>(stack_.addr() + first_ + 4 * j) = x.c->r[16 + j];
+        x.at<uint32_t>(stack_.addr() + first_ + 32) = x.c->r[30];
+        x.at<uint32_t>(stack_.addr() + first_ + 36) = x.c->r[31];
+    }
+    WideFrame(const WideFrame &) = delete;
+    WideFrame &operator=(const WideFrame &) = delete;
+    ~WideFrame() {
+        for (unsigned j = 0; j < 8; ++j) x_.c->r[16 + j] = x_.at<uint32_t>(stack_.addr() + first_ + 4 * j);
+        x_.c->r[30] = x_.at<uint32_t>(stack_.addr() + first_ + 32);
+        x_.c->r[31] = x_.at<uint32_t>(stack_.addr() + first_ + 36);
+    }
+    uint32_t sp() const { return stack_.addr(); }
+private:
+    SwapCtx &x_;
+    GuestStack stack_;
+    uint32_t first_;
+};
+
+/* A signed division as the CPU does it: LO the quotient, HI the remainder. An undefined case (divisor 0, or the most negative
+ * number over -1) leaves both as they were. */
+inline void divideSigned(SwapCtx &x, int32_t numerator, int32_t divisor) {
+    if (divisor == 0 || (numerator == INT32_MIN && divisor == -1)) return;
+    x.c->lo = static_cast<uint32_t>(numerator / divisor);
+    x.c->hi = static_cast<uint32_t>(numerator % divisor);
 }
 
 }  // namespace libtutoriallist
