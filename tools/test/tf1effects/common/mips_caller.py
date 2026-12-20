@@ -60,10 +60,11 @@ class CallerOracle:
         relocation_pairs=None,
         literal_lui=None,
         cpu_model=None,
+        prx_sha256=PRX_SHA256,
     ):
         with open(prx, "rb") as source:
             self.data = source.read()
-        assert hashlib.sha256(self.data).hexdigest() == PRX_SHA256
+        assert hashlib.sha256(self.data).hexdigest() == prx_sha256
         self.library = ct.CDLL(library)
         self.root = root
         self.externals = set(externals)
