@@ -260,6 +260,7 @@ constexpr uint32_t UnknownD979e9bf = 0xD979E9BF;   /* libtutoriallist: (handle, 
 constexpr uint32_t UnknownEa748e31 = 0xEA748E31;   /* libtutoriallist: (0, 0x4000) called once while the list opens; purpose unknown */
 constexpr uint32_t UnknownF6414a71 = 0xF6414A71;   /* libtutoriallist: (handle, pointer) first of the two calls that release the handle; purpose unknown */
 constexpr uint32_t UnknownEd1410e0 = 0xED1410E0;   /* libtutoriallist: (handle) second of the two calls that release the handle; purpose unknown */
+constexpr uint32_t Unknown8b6ea5ec = 0x8B6EA5EC;   /* libtutoriallist: (entry number 0..23) returns a byte, 2 = the entry is listed; purpose unknown */
 constexpr uint32_t ConvMachineStart = 0x0BB25540;   /* libconv_machine: opens the Card Convert Machine */
 constexpr uint32_t ConvMachineStep = 0xCD9BCE9B;   /* libconv_machine: one frame of it; non-zero when it closes */
 constexpr uint32_t CardAlbumStart = 0xEE554159;   /* libcardalbum: (0, 0) opens the Card Album */
