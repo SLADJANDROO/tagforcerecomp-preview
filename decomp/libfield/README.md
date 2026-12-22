@@ -26,6 +26,7 @@ is established.
 | `sprite_drawing.cpp` | The scaled and native-size textured-quad helpers; the scaled helper reads its ninth argument from the caller's stack. |
 | `map_grid.cpp` | World/grid conversion, ground/walkability arrays, map-specific blocked cells and place reservations. |
 | `loader.cpp` | The resource queue: pool, records, requests, jobs and the file-read pump. |
+| `orthographic_scope.cpp` | Pushes the projection, view and world matrices for 2D character drawing, then restores them. |
 | `resets.cpp` | The memset-style resets of every layer (macro `RESET_BLOCK`) and the screen/shadow resets. |
 | `field_state.cpp` | Field state record, story-progress stage, level class, ground surface lookup and the beacon rows. |
 | `entry.cpp` | The module's exports: `Start`, `FrameUpdate`, `FrameDraw`, `Invoke`, `HandlerDone`, and the three story handlers. |
