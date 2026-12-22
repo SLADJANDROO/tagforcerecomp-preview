@@ -37,7 +37,8 @@ constexpr uint32_t PlayEffect = offsetOf(0x091CF828), CellUse = offsetOf(0x091DD
 /* the loader */
 constexpr uint32_t CreatePool = offsetOf(0x091CC51C), ResetResourceTable = offsetOf(0x091CCE60), FindRecord = offsetOf(0x091CCFBC);
 constexpr uint32_t EnqueueJob = offsetOf(0x091CD09C), AddWaiter = offsetOf(0x091CD1C0), FinishJob = offsetOf(0x091CD178), StartFileRead = offsetOf(0x091CD320);
-constexpr uint32_t RegisterResource = offsetOf(0x091CC628), RegisterRecord = offsetOf(0x091CC990), NotifyWaiters = offsetOf(0x091CD29C), StartRecordRead = offsetOf(0x091CD400);
+constexpr uint32_t FreeGimResource = offsetOf(0x091CC628), FreeAllGimResources = offsetOf(0x091CC6D4);
+constexpr uint32_t RegisterRecord = offsetOf(0x091CC990), NotifyWaiters = offsetOf(0x091CD29C), StartRecordRead = offsetOf(0x091CD400);
 /* resets */
 constexpr uint32_t ResetHud = offsetOf(0x091D2EE8), ResetPanel = offsetOf(0x091E7100), ResetPanelData = offsetOf(0x091E7DFC), ResetPlayer = offsetOf(0x091CB274);
 constexpr uint32_t ResetFollower = offsetOf(0x091DC8E4), ResetMenuState = offsetOf(0x091D21B8);

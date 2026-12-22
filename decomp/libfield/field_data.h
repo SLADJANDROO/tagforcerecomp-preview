@@ -79,6 +79,22 @@ inline FieldState &fieldState(SwapCtx &x) { return datum<FieldState>(x, kFieldSt
 constexpr uint32_t kFieldHeapHandle = 0x09992900;
 constexpr uint32_t kSystemSpriteArchive = 0x091FD60C;
 constexpr uint32_t kSystemSpriteRecords = 0x091FDCA8;
+
+/* The nine files loaded through the field resource queue. */
+constexpr uint32_t kResourceTable = 0x091FD5F8;
+constexpr int32_t kResourceCount = 9;
+struct ResourceEntry {
+    int32_t id;
+    uint32_t directory, file;           /* +0x04 guest pointers to the path parts */
+    uint32_t registerArchive;            /* +0x0C nonzero: register the loaded file as an archive */
+    uint32_t buffer;                     /* +0x10 allocated file data */
+    uint32_t archive;                    /* +0x14 the loaded archive passed to callbacks */
+    int32_t requested;                   /* +0x18 a load is queued */
+    uint32_t waitersHead, waitersTail;   /* +0x1C callbacks waiting on the same load */
+    int32_t releaseWhenLoaded;           /* +0x24 defer a free until an in-flight load completes */
+};
+static_assert(sizeof(ResourceEntry) == 0x28, "resource entry layout");
+
 struct SystemSpriteRecord {
     uint32_t name;       /* +0x00 resource name in the archive */
     uint32_t texture;    /* +0x04 cached texture handle */

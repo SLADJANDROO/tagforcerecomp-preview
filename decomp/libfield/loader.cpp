@@ -22,21 +22,6 @@ constexpr uint32_t kHeapMemory = 0x09240000, kHeapBytes = kLoaderState - kHeapMe
 constexpr uint32_t kFileDevice = 3;
 constexpr uint32_t kPathFormat = 0x091FDE98;   /* "%s/%s": directory and file of a resource entry */
 
-/* a file of the table (0x28 bytes each); entry 0's file name is picked by the language when the loader starts */
-struct ResourceEntry {
-    int32_t id;
-    uint32_t directory, file;      /* +0x04 guest pointers to the names the path is made of */
-    uint32_t registerArchive;      /* +0x0C nonzero: the loaded file is also registered with the engine as an archive */
-    uint32_t buffer;               /* +0x10 where the file was read */
-    uint32_t archive;              /* +0x14 the loaded archive (callbacks get its address) */
-    int32_t requested;             /* +0x18 the load was queued */
-    uint32_t waitersHead, waitersTail;   /* +0x1C others that asked for the same file while it loads */
-    int32_t registered;            /* +0x24 */
-};
-static_assert(sizeof(ResourceEntry) == 0x28, "ResourceEntry layout");
-constexpr uint32_t kResourceTable = 0x091FD5F8;
-constexpr int32_t kResourceCount = 9;
-
 /* one queued job; kind 0 loads an entry of the table, kinds 1..5 load other records */
 struct LoadJob {
     int32_t kind;
@@ -94,7 +79,7 @@ void swap_ResetResourceTable(SwapCtx &x) {
         table[i].archive = 0;
         table[i].requested = 0;
         memset(&table[i].waitersHead, 0, 8);
-        table[i].registered = 0;
+        table[i].releaseWhenLoaded = 0;
     }
     table[0].file = datum<uint32_t>(x, 0x091FD9CC + (region * 6 + language) * 4);   /* "always_xxx_xxx.ehp" by language */
     for (uint32_t i = 0; i < 0x1E; i++) datum<uint32_t>(x, 0x091FDCA4 + i * 12 + 8) = 0;   /* forget the cached sprites */
@@ -115,7 +100,7 @@ void swap_RequestResource(SwapCtx &x) {
         x.callAddr(callback, entryAddress + offsetof(ResourceEntry, archive), argument);
         return;
     }
-    entry.registered = 0;
+    entry.releaseWhenLoaded = 0;
     if (entry.requested == 0) {
         entry.requested = 1;
         x.callLocal(fn::EnqueueJob, 0, entryAddress, 0, callback, argument, 0);
@@ -210,7 +195,7 @@ void swap_PumpLoader(SwapCtx &x) {
             *(uint32_t *)x.mem(waiters.addr()) = entry.waitersHead;
             *(uint32_t *)x.mem(waiters.addr() + 4) = entry.waitersTail;
             entry.archive = entry.buffer;
-            if (entry.registered != 0) x.callLocal(fn::RegisterResource, (uint32_t)entry.id);
+            if (entry.releaseWhenLoaded != 0) x.callLocal(fn::FreeGimResource, (uint32_t)entry.id);
             runCallback(x, job.callback, job.target + offsetof(ResourceEntry, archive), job.argument);
             if (*(uint32_t *)x.mem(waiters.addr()) != 0) x.callLocal(fn::NotifyWaiters, waiters.addr(), job.target + offsetof(ResourceEntry, archive));
             x.callLocal(fn::FinishJob);
