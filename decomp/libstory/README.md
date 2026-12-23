@@ -15,6 +15,7 @@ the place modules (field, shop, deck editor... loaded one at a time, table at `0
 | `globals.cpp` | player values, registers, flag bits, date fields, the heaps |
 | `loading.cpp` | the archives: open, find an entry by name, script folders, the tables |
 | `modules.cpp` | sound scenes (start, stop, voices) and the place modules (`LoadModule`, `SwitchModule`, the field's entry points) |
+| `lesson_duels.cpp` | prepares the two lesson duel setup variants |
 | `flow.cpp` | the story's flow: field setup, the place menu, entering a map, `AdvanceTime`, `Step` (one step of the module state machine), `ResetAll`, `Start` and `Main` |
 
 The state machine is at `0x091C1D28` `{done, scene, step, callback}`; `Step` loads/unloads the modules of steps `0xD..0x2D`. `Main` is the thread's entry: it resets,
