@@ -13,11 +13,10 @@ namespace {
 using namespace story;
 
 /* the field module's handler interface: invoke a handler with an argument block, then wait until it reports it is done */
-constexpr uint32_t kInvokeHandler = 0x86220A06, kHandlerDone = 0x79E5F8B7;   /* libfield exports (guess) */
 enum Handler : uint32_t { kMapHandler = 0, kPlaceMenuHandler = 2, kOverlayHandler = 0x18, kPlaceChoiceHandler = 0x1E, kPlaceChoiceStartHandler = 0x1F };
 
-void invokeHandler(SwapCtx &x, uint32_t handler, uint32_t arguments) { x.callNid(kInvokeHandler, handler, arguments); }
-bool handlerDone(SwapCtx &x, uint32_t handler, uint32_t result) { return x.callNid(kHandlerDone, handler, result) != 0; }
+void invokeHandler(SwapCtx &x, uint32_t handler, uint32_t arguments) { x.callNid(field_nid::InvokeHandler, handler, arguments); }
+bool handlerDone(SwapCtx &x, uint32_t handler, uint32_t result) { return x.callNid(field_nid::HandlerDone, handler, result) != 0; }
 void waitForHandler(SwapCtx &x, uint32_t handler, uint32_t result) { while (!handlerDone(x, handler, result)) x.callNid(ehsys::nid::WaitFrame); }
 
 constexpr uint32_t kStepState = 0x091C1D28;   /* StepState */

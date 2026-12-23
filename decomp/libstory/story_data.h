@@ -14,6 +14,16 @@ template <class T> T &datum(SwapCtx &x, uint32_t address) { return x.at<T>(guest
 
 constexpr int32_t kCharacterCount = 150;     /* the characters with ids 2 .. 151 */
 
+/* The active script's register table. Register records are 10 bytes; money operations read the halfword at +2. */
+constexpr uint32_t kScriptRegisterTablePointer = 0x08F218A8;
+constexpr uint32_t kScriptRegisterCursor = 0x08F218B0;
+struct ScriptRegister {
+    uint16_t unknown00;
+    uint16_t value;
+    uint8_t unknown04[6];
+};
+static_assert(sizeof(ScriptRegister) == 10, "script register layout");
+
 /* ---- the calendar (FUN_08f03e0c binds it to the save data) ---- */
 
 /* The story's date and time. The story runs in steps of 15 minutes, 73 a day from 05:45. The date record lives in the save data. */

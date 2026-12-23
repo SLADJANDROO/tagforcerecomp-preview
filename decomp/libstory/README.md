@@ -16,6 +16,7 @@ the place modules (field, shop, deck editor... loaded one at a time, table at `0
 | `loading.cpp` | the archives: open, find an entry by name, script folders, the tables |
 | `modules.cpp` | sound scenes (start, stop, voices) and the place modules (`LoadModule`, `SwitchModule`, the field's entry points) |
 | `flow.cpp` | the story's flow: field setup, the place menu, entering a map, `AdvanceTime`, `Step` (one step of the module state machine), `ResetAll`, `Start` and `Main` |
+| `vm_money_ops.cpp` | starts the story script's money gain/loss handler and waits for it to finish |
 
 The state machine is at `0x091C1D28` `{done, scene, step, callback}`; `Step` loads/unloads the modules of steps `0xD..0x2D`. `Main` is the thread's entry: it resets,
 starts, and runs `Step` + `WaitFrame` until the story says it is done.
@@ -26,6 +27,8 @@ Replay of `sessao_20261012_190727` up to the map (frame 3520), three ways: all s
 `TF_DECOMP_VERIFY=1`. The 16 captures are identical between the first two and the verify run has no divergence (the only one is `libtitle.InitTitleList`, which
 is intentional). 117 libstory functions are exercised by that session. Quirks of the original are kept on purpose (`FindEventValues` compares the first entry's
 place in the second table; the fourth place suffix repeats the first).
+
+The money gain/loss script operations pass the static function-start check and full build. Their story event handler has not yet been reached in a runtime replay.
 
 ## Not done yet
 

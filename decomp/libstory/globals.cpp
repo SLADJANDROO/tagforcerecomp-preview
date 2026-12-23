@@ -9,8 +9,8 @@ namespace {
 using namespace story;
 
 constexpr uint32_t kPlayerPointer = 0x08F2189C;           /* -> the player's block in the save data */
-constexpr uint32_t kRegisters = 0x08F218A8, kRegistersBytes = 0x298;
-constexpr uint32_t kRegisterCount = 0x08F218B0, kRegisterMark = 0x08F218BC;
+constexpr uint32_t kRegistersBytes = 0x298;
+constexpr uint32_t kRegisterMark = 0x08F218BC;
 constexpr uint32_t kHeapBlock = 0x091C1B80, kHeapBlockBytes = 0x1A8;
 constexpr uint32_t kFirstHeapStart = 0x08F81B80, kFirstHeapSize = 0x240000, kSecondHeapStart = 0x08F41B80, kSecondHeapSize = 0x40000;
 constexpr uint32_t kThirdHeapStart = 0x08F21B80, kThirdHeapSize = 0x20000;
@@ -34,13 +34,13 @@ void swap_PlayerCharacter(SwapCtx &x) { x.ret(x.at<uint32_t>(datum<uint32_t>(x, 
 SwapReg reg_PlayerCharacter({"libstory.PlayerCharacter", MODULE, offsetOf(0x08EFF2A0), swap_PlayerCharacter, true});
 
 /* historia_registros_reset (FUN_08eff47c): the script registers start empty, at index 1, with their mark at 0x6B */
-void resetRegisterCursor(SwapCtx &x) { datum<uint32_t>(x, kRegisters) = 0; datum<uint32_t>(x, kRegisterCount) = 1; datum<uint32_t>(x, kRegisterMark) = kRegisterMarkDefault; }
-void regions_RegisterCursor(SwapCtx &x, Regions &out) { out.push_back({guest(x, kRegisters), 4}); out.push_back({guest(x, kRegisterCount), 4}); out.push_back({guest(x, kRegisterMark), 4}); }
+void resetRegisterCursor(SwapCtx &x) { datum<uint32_t>(x, kScriptRegisterTablePointer) = 0; datum<uint32_t>(x, kScriptRegisterCursor) = 1; datum<uint32_t>(x, kRegisterMark) = kRegisterMarkDefault; }
+void regions_RegisterCursor(SwapCtx &x, Regions &out) { out.push_back({guest(x, kScriptRegisterTablePointer), 4}); out.push_back({guest(x, kScriptRegisterCursor), 4}); out.push_back({guest(x, kRegisterMark), 4}); }
 void swap_ResetRegisterCursor(SwapCtx &x) { resetRegisterCursor(x); }
 SwapReg reg_ResetRegisterCursor({"libstory.ResetRegisterCursor", MODULE, offsetOf(0x08EFF47C), swap_ResetRegisterCursor, false, regions_RegisterCursor});
 /* FUN_08eff418: clears the whole register block, then resets its cursor */
-void swap_ResetRegisters(SwapCtx &x) { x.callNid(ehsys::nid::MemSet, guest(x, kRegisters), 0, kRegistersBytes); resetRegisterCursor(x); }
-void regions_Registers(SwapCtx &x, Regions &out) { out.push_back({guest(x, kRegisters), kRegistersBytes}); }
+void swap_ResetRegisters(SwapCtx &x) { x.callNid(ehsys::nid::MemSet, guest(x, kScriptRegisterTablePointer), 0, kRegistersBytes); resetRegisterCursor(x); }
+void regions_Registers(SwapCtx &x, Regions &out) { out.push_back({guest(x, kScriptRegisterTablePointer), kRegistersBytes}); }
 SwapReg reg_ResetRegisters({"libstory.ResetRegisters", MODULE, offsetOf(0x08EFF418), swap_ResetRegisters, false, regions_Registers});
 
 /* FUN_08f043c0(flag): the story flags of 1 .. 32 (a bit set at +8 of the flags block); 0 and above 32 are false */

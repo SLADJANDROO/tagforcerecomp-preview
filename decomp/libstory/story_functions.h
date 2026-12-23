@@ -4,6 +4,13 @@
 #include "story_data.h"
 
 namespace story {
+
+/* NIDs exported by libfield for its numbered asynchronous handler interface. */
+namespace field_nid {
+constexpr uint32_t InvokeHandler = 0x86220A06;
+constexpr uint32_t HandlerDone = 0x79E5F8B7;
+}
+
 namespace fn {
 
 /* calendar and flags */
