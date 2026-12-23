@@ -23,6 +23,7 @@ is established.
 | `player.cpp` | Player object lifecycle, movement update, occupied cells, surface shadow and footsteps. |
 | `walkers.cpp` | Wandering characters and fixed map characters. |
 | `resources.cpp` | Shared-heap wrappers, lazy `story_sys01.gim` sprite lookup and sound/load gating. |
+| `load_cancels.cpp` | Cancels pending background, character and general resource loads; releases their heap blocks and clears the request tables. |
 | `sprite_drawing.cpp` | The scaled and native-size textured-quad helpers; the scaled helper reads its ninth argument from the caller's stack. |
 | `map_grid.cpp` | World/grid conversion, ground/walkability arrays, map-specific blocked cells and place reservations. |
 | `loader.cpp` | The resource queue: pool, records, requests, jobs and the file-read pump. |
