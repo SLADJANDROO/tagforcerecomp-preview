@@ -41,6 +41,7 @@ The Cheats mod (DP multiplier) hooks `Start` (08f08534) and `DrawNumber` (08f0d7
 | `DrawDuelBonusPage`, `DrawHighScorePage`, `DrawChallengePage` | `08f0b8d4`, `08f0bd0c`, `08f0c350` | the detail pages (entries 1..3 of the page table at `0x08F147F4`) |
 | `DrawDuelBonusEntry`, `DrawHighScoreEntry`, `DrawChallengeEntry` | `08f0ba90`, `08f0bf20`, `08f0c50c` | one line of a detail page |
 | `DrawPageFrame`, `DrawPageSummary`, `DrawBox`, `PageScrollBar`, `PageArrow`, `DrawFittedText`, `DrawBanner` | `08f0cdcc`, `08f0d240`, `08f0d530`, `08f0dbc4`, `08f0d940`, `08f0de9c`, `08f0a714` | the frame, the page's title and total, a box from the sheet, the scroll bar, its arrows, centred shrunk text, the outcome banner |
+| `ResetDuelManagerEventQueue`, `EnqueueDuelManagerEvent`, `TryCopyNextDuelManagerEvent`, `UpdateCurrentDuelManagerEvent` | `08efeaa4`, `08efeab8`, `08efeb10`, `08efeb58` | reset and use the manager's 16-slot queue of 16-byte events |
 
 The start (`Start`, `08f08534`: it computes the rewards and adds the DP; the Cheats mod hooks it too) and the end (`Finish`, `08efd3e8`) are swapped as well (`swaps.cpp`, "the start and the end").
 
