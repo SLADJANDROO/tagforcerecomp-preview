@@ -16,6 +16,7 @@ The Cheats mod (DP multiplier) hooks `Start` (08f08534) and `DrawNumber` (08f0d7
 | `result_draw.cpp` | drawing: resources, numbers, the categories page, background, title capsule, page area, footer bar, the screen's display lists |
 | `result_pages.cpp` | the three detail pages (duel bonus, high scores, challenges) and the pieces they share: boxes, scroll bar, arrows, fitted text, the outcome banner |
 | `result_logic.cpp` | loading the archive, the title capsule's animation, the question window, page input, the per-frame state machine, releasing the memory |
+| `cutin_controls.cpp` | three duel-manager helpers for cut-in mode and visibility |
 | `swaps.cpp` | the registration of each function as a Swap (names, offsets, verify regions) |
 
 ## Swaps
@@ -41,6 +42,7 @@ The Cheats mod (DP multiplier) hooks `Start` (08f08534) and `DrawNumber` (08f0d7
 | `DrawDuelBonusPage`, `DrawHighScorePage`, `DrawChallengePage` | `08f0b8d4`, `08f0bd0c`, `08f0c350` | the detail pages (entries 1..3 of the page table at `0x08F147F4`) |
 | `DrawDuelBonusEntry`, `DrawHighScoreEntry`, `DrawChallengeEntry` | `08f0ba90`, `08f0bf20`, `08f0c50c` | one line of a detail page |
 | `DrawPageFrame`, `DrawPageSummary`, `DrawBox`, `PageScrollBar`, `PageArrow`, `DrawFittedText`, `DrawBanner` | `08f0cdcc`, `08f0d240`, `08f0d530`, `08f0dbc4`, `08f0d940`, `08f0de9c`, `08f0a714` | the frame, the page's title and total, a box from the sheet, the scroll bar, its arrows, centred shrunk text, the outcome banner |
+| `SetCutinAttribute`, `CutinsAreOff`, `SetCutinShown` | `dmgr_attr_cutin_set` (`08efebdc`), `dmgr_cutins_off` (`08eff020`), `dmgr_cutin_show` (`08eff0e4`) | map a cut-in selection, check when cut-ins are suppressed, and synchronize the visibility flag with `libduel_draw` |
 
 The start (`Start`, `08f08534`: it computes the rewards and adds the DP; the Cheats mod hooks it too) and the end (`Finish`, `08efd3e8`) are swapped as well (`swaps.cpp`, "the start and the end").
 
